@@ -268,6 +268,15 @@ void main() {
     );
     // 6 checks: starts scrolled to newest (12 Mar), oldest (2 Mar) off-screen or to the left.
     expect(find.text('12 Mar'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('Next Mon 1 June'),
+      150,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .last,
+    );
     expect(find.text('Next Mon 1 June'), findsOneWidget);
 
     // Change the total for this card only, then return here.
