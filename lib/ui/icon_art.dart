@@ -3,10 +3,12 @@ import 'package:path_parsing/path_parsing.dart';
 
 import '../core/billing.dart';
 import '../core/brands.dart';
+import '../core/card_designs.dart';
 import '../core/cards.dart';
 import '../core/things.dart';
 import '../services/logos.dart';
 import 'badge.dart' show SvgPathBuilder;
+import 'card_art.dart';
 
 /// The picture for an item: a shape that takes any colour, or a photo or logo
 /// that keeps its own.
@@ -16,6 +18,10 @@ sealed class IconArt {
   /// [logo] is a [LogoRef].
   factory IconArt.of(String logo, String name) {
     final things = Things.instance;
+    if (logo.startsWith('card:')) {
+      final design = findCardDesignById(logo.substring(5));
+      if (design != null) return CardMockupArt(design);
+    }
     if (logo.startsWith('icon:')) return ShapeArt.icon(logo.substring(5));
     final image = Logos.instance.imageFor(logo);
     if (image != null) return PhotoArt(MemoryImage(image));
@@ -36,13 +42,25 @@ sealed class IconArt {
   factory IconArt.item(Subscription s) => IconArt.of(s.logo, s.name);
 
   factory IconArt.card(PayCard c) {
+    if (c.logo.startsWith('card:')) {
+      final design = findCardDesignById(c.logo.substring(5));
+      if (design != null) return CardMockupArt(design);
+    }
     if (c.logo.isNotEmpty) return IconArt.of(c.logo, c.name);
+    final design = matchCardDesign(c.name);
+    if (design != null) return CardMockupArt(design);
     final brand = Logos.instance.brandFor('', c.name);
     if (brand != null) return IconArt.of('', c.name);
     final thing = Things.instance.named(c.name) ?? Things.instance.find(c.name);
     if (thing != null) return ShapeArt.icon(thing.icon);
     return ShapeArt.icon('credit-card');
   }
+}
+
+/// A stylized credit-card mockup drawn from a [CardDesign].
+class CardMockupArt extends IconArt {
+  const CardMockupArt(this.design);
+  final CardDesign design;
 }
 
 class PhotoArt extends IconArt {
@@ -101,6 +119,13 @@ class ArtIcon extends StatelessWidget {
       child: switch (art) {
         final ShapeArt shape => CustomPaint(
           painter: _ShapePainter(shape, color),
+        ),
+        final CardMockupArt card => Center(
+          child: CardMockup(
+            design: card.design,
+            width: size,
+            onDarkSurface: color == Colors.white,
+          ),
         ),
         PhotoArt(:final image) => Center(
           child: ClipRRect(

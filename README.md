@@ -142,10 +142,13 @@ starts keeping or sending anything new.
 
 - `lib/core/billing.dart`: renewal dates and reminder times
 - `lib/core/cards.dart`: card totals, monthly plan and Sunday check rules
+- `lib/core/card_designs.dart`: stylized Indian credit card mockup catalog
+  and name matching
 - `lib/core/curl.dart`: page-curl geometry
 - `lib/core/brands.dart`, `lib/core/logo_fit.dart`: logo matching and fitting
-- `lib/ui/`: screens, including `lib/ui/cards_page.dart` for computers and
-  `lib/ui/days/` for phones (items, cards, Sunday check and this month)
+- `lib/ui/`: screens, including `lib/ui/card_art.dart` for card mockups,
+  `lib/ui/cards_page.dart` for computers and `lib/ui/days/` for phones (items,
+  cards, Sunday check and this month)
 - `lib/data/store.dart`: offline-first storage and sync
 - `lib/services/reminders.dart`: Android notifications
 - `lib/auth/`: sign in, sign up, reset, sign out, delete account

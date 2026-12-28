@@ -9,6 +9,7 @@ import '../../core/cards.dart';
 import '../../data/store.dart';
 import '../../services/logos.dart';
 import '../../services/reminders.dart';
+import '../card_art.dart';
 import '../icon_art.dart';
 import '../theme.dart';
 import 'card_delete_page.dart';
@@ -60,6 +61,7 @@ class _CardFormPageState extends State<CardFormPage> {
         builder: (_) => IconsPage(
           name: name.isEmpty ? 'Credit card' : name,
           logo: _logo.isEmpty ? LogoRef.icon('credit-card') : _logo,
+          showCards: true,
         ),
       ),
     );
@@ -160,6 +162,10 @@ class _CardFormPageState extends State<CardFormPage> {
       logo: _logo,
       addedOn: _old?.addedOn ?? widget.today,
     );
+    final previewArt = IconArt.card(preview);
+    final matchedDesign = previewArt is CardMockupArt
+        ? previewArt.design
+        : null;
     final available = _old != null
         ? const <Subscription>[]
         : [
@@ -201,24 +207,34 @@ class _CardFormPageState extends State<CardFormPage> {
               label: 'Change the icon',
               excludeSemantics: true,
               onTap: _pickIcon,
-              child: Material(
-                color: c.accent,
-                borderRadius: BorderRadius.circular(22),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(22),
+              child: switch (previewArt) {
+                final CardMockupArt mockup => InkWell(
+                  borderRadius: BorderRadius.circular(14),
                   onTap: _pickIcon,
-                  child: SizedBox.square(
-                    dimension: 72,
-                    child: Center(
-                      child: ArtIcon(
-                        IconArt.card(preview),
-                        size: 50,
-                        color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: CardMockup(design: mockup.design, width: 96),
+                  ),
+                ),
+                _ => Material(
+                  color: c.accent,
+                  borderRadius: BorderRadius.circular(22),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: _pickIcon,
+                    child: SizedBox.square(
+                      dimension: 72,
+                      child: Center(
+                        child: ArtIcon(
+                          previewArt,
+                          size: 50,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              },
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -251,6 +267,14 @@ class _CardFormPageState extends State<CardFormPage> {
             decoration: const InputDecoration(hintText: 'Blue card'),
           ),
         ),
+        if (matchedDesign != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Look: ${matchedDesign.label}',
+              style: TextStyle(fontSize: 14, color: c.muted),
+            ),
+          ),
         if (_old == null) ...[
           const FieldLabel('What do you pay with it?'),
           if (available.isEmpty)

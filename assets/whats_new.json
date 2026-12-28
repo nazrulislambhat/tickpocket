@@ -3,6 +3,7 @@
     "version": "0.14.0",
     "added": [
       "Cards and Sunday checks: add your credit cards, enter each total on Sundays, and see how it compares with what you planned",
+      "Stylized card artwork for over 100 popular Indian credit cards, matched automatically by name or picked manually",
       "A monthly view with your cards and everything else due this month, matching the total on the list page",
       "A chart of your totals on each card, with quick ways to add, move or edit expenses on it",
       "Sunday card reminders on Android, with Start, Later today, and a time you choose",

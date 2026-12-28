@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/brands.dart';
+import '../../core/card_designs.dart';
 import '../../core/things.dart';
 import '../../services/logos.dart';
+import '../card_art.dart';
 import '../icon_art.dart';
 import '../logo_picker.dart';
 import '../theme.dart';
@@ -12,9 +14,15 @@ import 'parts.dart';
 
 /// Every icon, and every company logo once you search. Closes with a [LogoRef].
 class IconsPage extends StatefulWidget {
-  const IconsPage({super.key, required this.name, required this.logo});
+  const IconsPage({
+    super.key,
+    required this.name,
+    required this.logo,
+    this.showCards = false,
+  });
   final String name;
   final String logo;
+  final bool showCards;
 
   @override
   State<IconsPage> createState() => _IconsPageState();
@@ -39,6 +47,10 @@ class _IconsPageState extends State<IconsPage> {
   Widget build(BuildContext context) {
     final q = _query.text.trim();
     final now = IconArt.of(widget.logo, widget.name);
+    final cardMatches = widget.showCards
+        ? searchCardDesigns(q, limit: 30)
+        : const <CardDesign>[];
+    final selectedCardId = now is CardMockupArt ? now.design.id : null;
     final seen = <String>{};
     final tiles = [
       for (final t in Things.instance.search(q))
@@ -67,7 +79,26 @@ class _IconsPageState extends State<IconsPage> {
                     style: const TextStyle(fontSize: 20),
                     onChanged: (_) => setState(() {}),
                   ),
-                  if (tiles.isEmpty)
+                  if (cardMatches.isNotEmpty) ...[
+                    const FieldLabel('Card looks', top: 18),
+                    SizedBox(
+                      height: 72 + MediaQuery.textScalerOf(context).scale(20),
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: cardMatches.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
+                        itemBuilder: (context, i) {
+                          final d = cardMatches[i];
+                          return _CardLookTile(
+                            design: d,
+                            on: d.id == selectedCardId,
+                            onTap: () => Navigator.pop(context, 'card:${d.id}'),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  if (tiles.isEmpty && cardMatches.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 20),
                       child: Text(
@@ -105,6 +136,65 @@ class _IconsPageState extends State<IconsPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CardLookTile extends StatelessWidget {
+  const _CardLookTile({
+    required this.design,
+    required this.on,
+    required this.onTap,
+  });
+
+  final CardDesign design;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: design.label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: on ? c.accent.withValues(alpha: 0.14) : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            width: 96,
+            padding: const EdgeInsets.all(6),
+            decoration: on
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: c.accent, width: 2),
+                  )
+                : null,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CardMockup(design: design, width: 80),
+                const SizedBox(height: 6),
+                Text(
+                  design.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                    color: on ? c.accent : c.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
