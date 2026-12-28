@@ -316,7 +316,7 @@ class _CheckPageState extends State<CheckPage>
             ],
             body: LayoutBuilder(
               builder: (context, box) {
-                final sideways = box.width > box.height * 1.15;
+                final sideways = box.maxWidth > box.maxHeight * 1.15;
                 if (sideways) {
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(24, 6, 24, 10),

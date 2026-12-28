@@ -125,8 +125,8 @@ class _SundayViewState extends State<SundayView>
 
     return LayoutBuilder(
       builder: (context, box) {
-        final sideways = box.width > box.height * 1.15;
-        final short = (box.height / 800).clamp(0.66, 1.0);
+        final sideways = box.maxWidth > box.maxHeight * 1.15;
+        final short = (box.maxHeight / 800).clamp(0.66, 1.0);
         final top = Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 16, 0),
           child: _top(month),
@@ -166,7 +166,7 @@ class _SundayViewState extends State<SundayView>
             Expanded(child: _art()),
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: max(0.0, box.height - 62),
+                maxHeight: max(0.0, box.maxHeight - 62),
               ),
               child: SingleChildScrollView(
                 reverse: true,
