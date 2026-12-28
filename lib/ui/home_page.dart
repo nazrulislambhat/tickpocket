@@ -7,6 +7,7 @@ import '../core/cards.dart';
 import '../core/dates.dart';
 import '../core/money.dart';
 import '../core/standing.dart';
+import '../core/things.dart';
 import '../data/store.dart';
 import '../services/reminders.dart';
 import 'badge.dart' show LogoTile;
