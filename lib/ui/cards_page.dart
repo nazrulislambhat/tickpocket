@@ -208,6 +208,12 @@ class _CardsPageState extends State<CardsPage> {
                               ),
                             ),
                             OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                              ),
                               onPressed: widget.onAddCard,
                               child: const Text('Add a card'),
                             ),

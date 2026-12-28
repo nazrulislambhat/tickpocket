@@ -86,6 +86,7 @@ void main() {
           session: AppSession(store),
           reminders: Reminders(prefs),
           today: today ?? sunday,
+          offerSeveral: false,
         ),
       ),
     );
