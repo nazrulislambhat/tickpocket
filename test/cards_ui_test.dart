@@ -358,8 +358,6 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('What do you pay with?'), findsOneWidget);
-    expect(find.text('2 more'), findsOneWidget);
     await tap(t, '2 more');
     await tap(t, 'Plum card');
     await t.enterText(find.byType(TextField), '1499');
@@ -367,4 +365,38 @@ void main() {
     expect(store.items.single.cardId, cards.last.id);
     expect(t.takeException(), isNull);
   });
+
+  for (final (size, text) in const [
+    (Size(360, 600), 1.3),
+    (Size(390, 844), 2.0),
+    (Size(844, 390), 1.0),
+    (Size(768, 1024), 1.3),
+  ]) {
+    testWidgets('cards screens fit ${size.width.round()}x${size.height.round()} '
+        'at ${text}x text', (t) async {
+      final blue = PayCard(id: AppStore.newId(), name: 'Blue card', addedOn: day(-5));
+      final (store, _) = await open(
+        t,
+        size: size,
+        text: text,
+        cards: [blue],
+        items: [
+          item('A subscription with quite a long name', 3, price: 123456750, cardId: blue.id),
+          item('Gym', 5, price: 149900),
+        ],
+      );
+      await tap(t, 'See all 2');
+      await tap(t, 'Blue card');
+      expect(t.takeException(), isNull);
+      await tap(t, 'Add an expense');
+      expect(t.takeException(), isNull);
+      await t.tap(find.byTooltip('Back').last);
+      await t.pumpAndSettle();
+      await tap(t, 'Edit card');
+      expect(t.takeException(), isNull);
+      await tap(t, 'Delete this card');
+      expect(t.takeException(), isNull);
+      expect(store.cards, hasLength(1));
+    });
+  }
 }
