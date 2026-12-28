@@ -126,6 +126,7 @@ class _FormPageState extends State<FormPage> {
       decision: moved ? Decision.none : old.decision,
       decidedOn: moved ? null : old.decidedOn,
       askOn: moved ? null : old.askOn,
+      cardId: old?.cardId,
     );
     await widget.store.save(s);
     navigator.pop(true);

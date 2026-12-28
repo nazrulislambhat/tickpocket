@@ -1,0 +1,216 @@
+/// Credit cards and the Sunday check. Pure Dart, like billing.dart.
+///
+/// A card's plan is worked out from the payments on it. Once a week the person
+/// enters the card's full total for the month so far, and the two are compared.
+library;
+
+import 'billing.dart';
+
+/// Only a name and an icon. Never a card number, an expiry date or a login.
+class PayCard {
+  const PayCard({
+    required this.id,
+    required this.name,
+    required this.addedOn,
+    this.logo = '',
+    this.askSunday = true,
+    this.editedAt,
+  });
+
+  final String id;
+  final String name;
+
+  /// See LogoRef in services/logos.dart. Empty means automatic.
+  final String logo;
+
+  /// Whether to ask for its total every Sunday.
+  final bool askSunday;
+  final DateTime addedOn;
+  final DateTime? editedAt;
+
+  PayCard withId(String newId) => PayCard.fromJson({...toJson(), 'id': newId});
+
+  PayCard editedOn(DateTime when) => PayCard.fromJson({
+    ...toJson(),
+    'edited_at': when.toUtc().toIso8601String(),
+  });
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'logo': logo,
+    'ask_sunday': askSunday,
+    'added_on': isoDate(addedOn),
+    if (editedAt case final at?) 'edited_at': at.toIso8601String(),
+  };
+
+  factory PayCard.fromJson(Map<String, dynamic> j) => PayCard(
+    id: j['id'] as String,
+    name: j['name'] as String,
+    logo: j['logo'] as String? ?? '',
+    askSunday: j['ask_sunday'] as bool? ?? true,
+    addedOn: dateOnly(DateTime.parse(j['added_on'] as String)),
+    editedAt: DateTime.tryParse(j['edited_at'] as String? ?? '')?.toUtc(),
+  );
+}
+
+/// The full total on a card for the month so far, as entered on [day]. There is
+/// one per card and day.
+class CardCheck {
+  const CardCheck({
+    required this.cardId,
+    required this.day,
+    required this.amountMinor,
+    this.editedAt,
+  });
+
+  final String cardId;
+  final DateTime day;
+  final int amountMinor;
+  final DateTime? editedAt;
+
+  String get key => '$cardId@${isoDate(day)}';
+
+  CardCheck onCard(String newCard) =>
+      CardCheck.fromJson({...toJson(), 'card_id': newCard});
+
+  CardCheck editedOn(DateTime when) => CardCheck.fromJson({
+    ...toJson(),
+    'edited_at': when.toUtc().toIso8601String(),
+  });
+
+  Map<String, Object?> toJson() => {
+    'card_id': cardId,
+    'checked_on': isoDate(day),
+    'amount_minor': amountMinor,
+    if (editedAt case final at?) 'edited_at': at.toIso8601String(),
+  };
+
+  factory CardCheck.fromJson(Map<String, dynamic> j) => CardCheck(
+    cardId: j['card_id'] as String,
+    day: dateOnly(DateTime.parse(j['checked_on'] as String)),
+    amountMinor: (j['amount_minor'] as num).toInt(),
+    editedAt: DateTime.tryParse(j['edited_at'] as String? ?? '')?.toUtc(),
+  );
+}
+
+/// The Sunday that starts the week [day] is in.
+DateTime sundayOf(DateTime day) =>
+    dateOnly(day).subtract(Duration(days: day.weekday % 7));
+
+/// One card in the month of [today].
+class CardMonth {
+  CardMonth(
+    this.card,
+    Iterable<Subscription> items,
+    Iterable<CardCheck> checks,
+    this.today,
+  ) : items = [
+        for (final s in items)
+          if (s.cardId == card.id) s,
+      ],
+      checks = [
+        for (final c in checks)
+          if (c.cardId == card.id && _sameMonth(c.day, today)) c,
+      ]..sort((a, b) => a.day.compareTo(b.day));
+
+  final PayCard card;
+  final DateTime today;
+
+  /// The payments on it, including ones with nothing due this month.
+  final List<Subscription> items;
+
+  /// This month's totals, oldest first.
+  final List<CardCheck> checks;
+
+  late final List<Renewal> payments = renewalsIn(items, YearMonth.of(today));
+
+  /// Everything due on it this month.
+  late final int plannedMinor = sumMinor(payments);
+
+  /// The part of the plan that should be on it by the end of today.
+  late final int plannedSoFarMinor = sumMinor(
+    payments.where((p) => !p.date.isAfter(today)),
+  );
+
+  CardCheck? get last => checks.lastOrNull;
+
+  /// The last total and the payments still to come after it, or the plan when
+  /// there is no total yet. An entered 0 is a real total.
+  late final int amountMinor = switch (last) {
+    null => plannedMinor,
+    final c =>
+      c.amountMinor + sumMinor(payments.where((p) => p.date.isAfter(c.day))),
+  };
+
+  /// More than planned, or less when it is below 0.
+  int get differenceMinor => amountMinor - plannedMinor;
+  int get overMinor => differenceMinor > 0 ? differenceMinor : 0;
+  bool get hasPlan => plannedMinor > 0;
+
+  /// Something new has no payments before its first date, so the plan can be too
+  /// low in the month a card is added.
+  bool get firstMonth => _sameMonth(card.addedOn, today);
+
+  /// Whether to show the red "over" screen.
+  bool get warns => hasPlan && overMinor > 0 && !firstMonth;
+}
+
+/// Everything due in the month of [today], with each payment counted once.
+class MonthPlan {
+  MonthPlan({
+    required Iterable<Subscription> items,
+    required Iterable<PayCard> cards,
+    required Iterable<CardCheck> checks,
+    required this.today,
+  }) : cards = [for (final c in cards) CardMonth(c, items, checks, today)],
+       _checks = checks.toList() {
+    final known = {for (final c in cards) c.id};
+    // An item whose card isn't here still has to be paid.
+    loose = renewalsIn([
+      for (final s in items)
+        if (!known.contains(s.cardId)) s,
+    ], YearMonth.of(today));
+  }
+
+  final DateTime today;
+  final List<CardMonth> cards;
+  final List<CardCheck> _checks;
+
+  /// This month's payments that aren't on a card.
+  late final List<Renewal> loose;
+
+  int get cardsMinor => cards.fold(0, (sum, c) => sum + c.amountMinor);
+  int get looseMinor => sumMinor(loose);
+  int get dueMinor => cardsMinor + looseMinor;
+
+  /// More than planned across all cards, or less when it is below 0.
+  int get differenceMinor => cards.fold(0, (sum, c) => sum + c.differenceMinor);
+
+  CardMonth? of(String cardId) {
+    for (final c in cards) {
+      if (c.card.id == cardId) return c;
+    }
+    return null;
+  }
+
+  /// Cards still waiting for this week's total. Stopping halfway leaves the
+  /// rest. A card added since Sunday is first asked about the next one.
+  List<CardMonth> get toCheck {
+    final sunday = sundayOf(today);
+    final done = {
+      for (final c in _checks)
+        if (!c.day.isBefore(sunday)) c.cardId,
+    };
+    return [
+      for (final c in cards)
+        if (c.card.askSunday &&
+            !c.card.addedOn.isAfter(sunday) &&
+            !done.contains(c.card.id))
+          c,
+    ];
+  }
+}
+
+bool _sameMonth(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month;

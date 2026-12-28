@@ -7,6 +7,7 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/billing.dart';
+import '../core/cards.dart';
 import '../core/money.dart';
 import '../services/answers.dart';
 import 'remote.dart';
@@ -42,12 +43,20 @@ class AppStore extends ChangeNotifier {
   Set<String> _dirty = {};
   Set<String> _deleted = {};
 
+  List<PayCard> _cards = [];
+  List<CardCheck> _checks = [];
+  Set<String> _dirtyCards = {};
+  Set<String> _deletedCards = {};
+
+  /// Keys of totals, see [CardCheck.key].
+  Set<String> _dirtyChecks = {};
+
   /// The currency was changed here and the account doesn't know yet.
   bool _currencyDirty = false;
   Timer? _retry;
   var _failures = 0;
 
-  /// Items the database turned down. Kept on the phone and skipped until they
+  /// Items, cards and totals the database turned down. Kept on the phone and skipped until they
   /// are edited, so they can't hold up everything else.
   final Set<String> _refused = {};
 
@@ -66,7 +75,19 @@ class AppStore extends ChangeNotifier {
 
   List<Subscription> get items => List.unmodifiable(_items);
   bool get hasUnsynced =>
-      _dirty.isNotEmpty || _deleted.isNotEmpty || _currencyDirty;
+      _dirty.isNotEmpty ||
+      _deleted.isNotEmpty ||
+      _dirtyCards.isNotEmpty ||
+      _deletedCards.isNotEmpty ||
+      _dirtyChecks.isNotEmpty ||
+      _currencyDirty;
+
+  /// In order of name.
+  List<PayCard> get cards => List.unmodifiable(_cards);
+  List<CardCheck> get checks => List.unmodifiable(_checks);
+
+  MonthPlan month(DateTime today) =>
+      MonthPlan(items: _items, cards: _cards, checks: _checks, today: today);
 
   List<Subscription> get refused => [
     for (final s in _items)
@@ -90,15 +111,34 @@ class AppStore extends ChangeNotifier {
       await _write();
     }
     if (userId != null) {
-      final (guest, bad) = _decode(_prefs.getString('items_$_guest'));
-      if (bad.isNotEmpty) await _setAside(bad);
-      if (guest.isNotEmpty || bad.isNotEmpty) {
+      final (guest, bad) = _decode(
+        _prefs.getString('items_$_guest'),
+        Subscription.fromJson,
+      );
+      final wallet = _Wallet.read(_prefs.getString('cards_$_guest'));
+      final lost = [...bad, ...wallet.damaged];
+      if (lost.isNotEmpty) await _setAside(lost);
+      if (guest.isNotEmpty || !wallet.isEmpty || lost.isNotEmpty) {
         // Fresh ids: the same phone may sign in to a second account later.
-        final moved = [for (final s in guest) s.withId(newId())];
+        final ids = {for (final c in wallet.cards) c.id: newId()};
+        final cards = [for (final c in wallet.cards) c.withId(ids[c.id]!)];
+        final checks = [
+          for (final c in wallet.checks)
+            if (ids[c.cardId] case final id?) c.onCard(id),
+        ];
+        final moved = [
+          for (final s in guest)
+            (s.cardId == null ? s : s.onCard(ids[s.cardId])).withId(newId()),
+        ];
         _items = [..._items, ...moved];
+        _setCards([..._cards, ...cards]);
+        _checks = [..._checks, ...checks];
         _dirty.addAll(moved.map((s) => s.id));
+        _dirtyCards.addAll(cards.map((c) => c.id));
+        _dirtyChecks.addAll(checks.map((c) => c.key));
         await _write();
         await _prefs.remove('items_$_guest');
+        await _prefs.remove('cards_$_guest');
       }
     }
     _ready = true;
@@ -162,9 +202,10 @@ class AppStore extends ChangeNotifier {
 
   /// Now, but always later than the last edit, even if this phone's clock is
   /// slow. Otherwise the change would look old and be ignored.
-  DateTime _editTime(String id) {
+  DateTime _editTime(String id) => _after(_find(id)?.editedAt);
+
+  static DateTime _after(DateTime? last) {
     final now = DateTime.now().toUtc();
-    final last = _find(id)?.editedAt;
     return last == null || now.isAfter(last)
         ? now
         : last.add(const Duration(milliseconds: 1));
@@ -177,6 +218,7 @@ class AppStore extends ChangeNotifier {
       s,
     ];
     if (_userId != null) _dirty.add(s.id);
+    _deleted.remove(s.id); // It was put back.
     _refused.remove(s.id);
     await _write();
     _changed();
@@ -213,6 +255,160 @@ class AppStore extends ChangeNotifier {
     unawaited(sync());
   }
 
+  PayCard? findCard(String? id) {
+    for (final c in _cards) {
+      if (c.id == id) return c;
+    }
+    return null;
+  }
+
+  void _setCards(List<PayCard> cards) => _cards = cards
+    ..sort((a, b) {
+      final name = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return name != 0 ? name : a.id.compareTo(b.id);
+    });
+
+  Future<void> _saved() async {
+    await _write();
+    _changed();
+    unawaited(sync());
+  }
+
+  /// Saves a card. With [items], exactly those are paid with it afterwards.
+  Future<void> saveCard(PayCard card, {Set<String>? items}) async {
+    final c = card.editedOn(_after(findCard(card.id)?.editedAt));
+    _setCards([
+      for (final x in _cards)
+        if (x.id != c.id) x,
+      c,
+    ]);
+    if (_userId != null) _dirtyCards.add(c.id);
+    _deletedCards.remove(c.id);
+    _refused.remove(c.id);
+    if (items != null) {
+      _move((s) => items.contains(s.id) && s.cardId != c.id, c.id);
+      _move((s) => !items.contains(s.id) && s.cardId == c.id, null);
+    }
+    await _saved();
+  }
+
+  /// Puts an item on a card, or takes it off with null.
+  Future<void> putOnCard(String itemId, String? cardId) async {
+    _move((s) => s.id == itemId, cardId);
+    await _saved();
+  }
+
+  void _move(bool Function(Subscription) which, String? cardId) {
+    _items = [
+      for (final s in _items)
+        if (which(s)) _moved(s, cardId) else s,
+    ];
+  }
+
+  Subscription _moved(Subscription s, String? cardId) {
+    if (_userId != null) _dirty.add(s.id);
+    _refused.remove(s.id);
+    return s.onCard(cardId).editedOn(_after(s.editedAt));
+  }
+
+  /// Saves the card's full total on [day]. It replaces one from the same day.
+  Future<void> check(String cardId, DateTime day, int amountMinor) async {
+    if (findCard(cardId) == null) return;
+    final c = CardCheck(
+      cardId: cardId,
+      day: dateOnly(day),
+      amountMinor: amountMinor,
+    );
+    final old = _checks.where((x) => x.key == c.key).firstOrNull;
+    _checks = [
+      for (final x in _checks)
+        if (x.key != c.key) x,
+      c.editedOn(_after(old?.editedAt)),
+    ];
+    if (_userId != null) _dirtyChecks.add(c.key);
+    _refused.remove(c.key);
+    await _saved();
+  }
+
+  /// Deletes a card and its totals. Its items stay without a card, unless
+  /// [withItems]. Returns what [putBack] needs to undo it.
+  Future<DeletedCard?> deleteCard(String id, {bool withItems = false}) async {
+    final card = findCard(id);
+    if (card == null) return null;
+    final gone = DeletedCard._(
+      card,
+      [
+        for (final c in _checks)
+          if (c.cardId == id) c,
+      ],
+      [
+        for (final s in _items)
+          if (s.cardId == id) s,
+      ],
+      withItems,
+    );
+    _cards = [
+      for (final c in _cards)
+        if (c.id != id) c,
+    ];
+    _checks = [
+      for (final c in _checks)
+        if (c.cardId != id) c,
+    ];
+    _dirtyCards.remove(id);
+    _dirtyChecks.removeAll(gone._checks.map((c) => c.key));
+    _refused.removeAll([id, ...gone._checks.map((c) => c.key)]);
+    if (_userId != null) _deletedCards.add(id);
+    final ids = {for (final s in gone._items) s.id};
+    if (withItems) {
+      _items = [
+        for (final s in _items)
+          if (!ids.contains(s.id)) s,
+      ];
+      _dirty.removeAll(ids);
+      _refused.removeAll(ids);
+      if (_userId != null) _deleted.addAll(ids);
+    } else {
+      _move((s) => ids.contains(s.id), null);
+    }
+    await _saved();
+    return gone;
+  }
+
+  /// Undoes [deleteCard]: the card, its totals and what was on it.
+  Future<void> putBack(DeletedCard gone) async {
+    final id = gone._card.id;
+    _setCards([
+      for (final c in _cards)
+        if (c.id != id) c,
+      gone._card.editedOn(_after(gone._card.editedAt)),
+    ]);
+    final keys = {for (final c in gone._checks) c.key};
+    _checks = [
+      for (final c in _checks)
+        if (!keys.contains(c.key)) c,
+      ...gone._checks,
+    ];
+    final ids = {for (final s in gone._items) s.id};
+    if (gone._withItems) {
+      _items = [
+        for (final s in _items)
+          if (!ids.contains(s.id)) s,
+        for (final s in gone._items) _moved(s, id),
+      ];
+    } else {
+      // Kept items may have been edited since, so only the card goes back.
+      _move((s) => ids.contains(s.id) && s.cardId == null, id);
+    }
+    _deletedCards.remove(id);
+    _deleted.removeAll(ids);
+    if (_userId != null) {
+      _dirtyCards.add(id);
+      _dirtyChecks.addAll(keys);
+    }
+    await _saved();
+  }
+
   Future<void> setCurrency(Currency c) async {
     currency = c;
     if (_userId != null) _currencyDirty = true;
@@ -231,6 +427,7 @@ class AppStore extends ChangeNotifier {
   Future<void> forget(String userId) async {
     for (final k in [
       'items_',
+      'cards_',
       'dirty_',
       'deleted_',
       'currency_dirty_',
@@ -265,6 +462,21 @@ class AppStore extends ChangeNotifier {
         if (switched()) return;
         _deleted.remove(id);
       }
+      for (final id in _deletedCards.toList()) {
+        await remote.deleteCard(id);
+        if (switched()) return;
+        _deletedCards.remove(id);
+      }
+      // Cards first: items and totals point to them.
+      for (final id in _dirtyCards.toList()) {
+        if (_refused.contains(id)) continue;
+        final sent = findCard(id);
+        final ok =
+            sent == null || await _send(id, () => remote.upsertCard(sent));
+        if (switched()) return;
+        if (!identical(findCard(id), sent)) continue;
+        ok ? _dirtyCards.remove(id) : _refused.add(id);
+      }
       for (final id in _dirty.toList()) {
         if (_refused.contains(id)) continue;
         final sent = _find(id);
@@ -274,6 +486,10 @@ class AppStore extends ChangeNotifier {
         }
         try {
           await remote.upsert(sent);
+        } on CardMissing {
+          // Looked at again below, once the account's cards have arrived.
+          if (switched()) return;
+          continue;
         } on ItemRefused catch (e) {
           if (switched()) return;
           debugPrint('The database refused an item: $e');
@@ -284,9 +500,28 @@ class AppStore extends ChangeNotifier {
         // Edited again while sending: keep it queued.
         if (identical(_find(id), sent)) _dirty.remove(id);
       }
+      for (final key in _dirtyChecks.toList()) {
+        if (_refused.contains(key)) continue;
+        final sent = _findCheck(key);
+        bool ok;
+        try {
+          ok = sent == null || await _send(key, () => remote.upsertCheck(sent));
+        } on CardMissing {
+          if (switched()) return;
+          continue;
+        }
+        if (switched()) return;
+        if (!identical(_findCheck(key), sent)) continue;
+        ok ? _dirtyChecks.remove(key) : _refused.add(key);
+      }
       final newCurrency = await _syncCurrency(remote, switched);
       if (switched()) return;
+      // Items before cards, so a card can't be newer than what points to it.
       final pulled = await remote.fetch();
+      if (switched()) return;
+      final checks = await remote.fetchChecks();
+      if (switched()) return;
+      final cards = await remote.fetchCards();
       if (switched()) return;
       if (newCurrency != null && !_currencyDirty) {
         currency = newCurrency;
@@ -299,11 +534,13 @@ class AppStore extends ChangeNotifier {
         for (final s in _items)
           if (_dirty.contains(s.id)) s,
       ];
+      final loosened = _takeCards(cards, checks);
       _pulled = true;
       syncFailed = false;
       _failures = 0;
       await _write();
       _changed();
+      if (loosened) unawaited(sync());
     } catch (e) {
       if (switched()) return;
       debugPrint('Sync failed: $e');
@@ -314,6 +551,50 @@ class AppStore extends ChangeNotifier {
       syncing = false;
       notifyListeners();
     }
+  }
+
+  /// Whether the database took it. False means it never will as it is.
+  Future<bool> _send(String id, Future<void> Function() send) async {
+    try {
+      await send();
+      return true;
+    } on ItemRefused catch (e) {
+      debugPrint('The database refused $id: $e');
+      return false;
+    }
+  }
+
+  /// Takes in the account's cards and totals, keeping what is still waiting
+  /// here. Returns whether an item had to leave a card deleted elsewhere.
+  bool _takeCards(List<PayCard> cards, List<CardCheck> checks) {
+    _setCards([
+      for (final c in cards)
+        if (!_dirtyCards.contains(c.id) && !_deletedCards.contains(c.id)) c,
+      for (final c in _cards)
+        if (_dirtyCards.contains(c.id)) c,
+    ]);
+    final known = {for (final c in _cards) c.id};
+    _checks = [
+      for (final c in checks)
+        if (known.contains(c.cardId) && !_dirtyChecks.contains(c.key)) c,
+      for (final c in _checks)
+        if (known.contains(c.cardId) && _dirtyChecks.contains(c.key)) c,
+    ];
+    _dirtyChecks.retainAll({for (final c in _checks) c.key});
+    var loosened = false;
+    _items = [
+      for (final s in _items)
+        if (_dirty.contains(s.id) &&
+            s.cardId != null &&
+            !known.contains(s.cardId))
+          () {
+            loosened = true;
+            return s.onCard(null);
+          }()
+        else
+          s,
+    ];
+    return loosened;
   }
 
   /// Sends a change made here, or returns the account's currency if it differs.
@@ -354,6 +635,13 @@ class AppStore extends ChangeNotifier {
     return null;
   }
 
+  CardCheck? _findCheck(String key) {
+    for (final c in _checks) {
+      if (c.key == key) return c;
+    }
+    return null;
+  }
+
   void _changed() {
     notifyListeners();
     onChanged?.call(items);
@@ -361,15 +649,24 @@ class AppStore extends ChangeNotifier {
 
   /// Loads a scope and returns the text of any item that couldn't be read.
   List<String> _read(String scope) {
-    final (items, damaged) = _decode(_prefs.getString('items_$scope'));
+    final (items, damaged) = _decode(
+      _prefs.getString('items_$scope'),
+      Subscription.fromJson,
+    );
+    final wallet = _Wallet.read(_prefs.getString('cards_$scope'));
     _items = items;
+    _setCards(wallet.cards);
+    _checks = wallet.checks;
+    _dirtyCards = wallet.dirtyCards;
+    _deletedCards = wallet.deletedCards;
+    _dirtyChecks = wallet.dirtyChecks;
     _refused.clear();
     unreadable = _prefs.getInt('unread_$scope') ?? 0;
     _dirty = {...?_prefs.getStringList('dirty_$scope')};
     _deleted = {...?_prefs.getStringList('deleted_$scope')};
     _currencyDirty = _prefs.getBool('currency_dirty_$scope') ?? false;
     syncFailed = false;
-    return damaged;
+    return [...damaged, ...wallet.damaged];
   }
 
   /// Keeps the original text of damaged items before anything is saved over
@@ -400,33 +697,23 @@ class AppStore extends ChangeNotifier {
     final dirty = _dirty.toList();
     final deleted = _deleted.toList();
     final currencyDirty = _currencyDirty;
+    final wallet = _Wallet(
+      cards: _cards,
+      checks: _checks,
+      dirtyCards: _dirtyCards,
+      deletedCards: _deletedCards,
+      dirtyChecks: _dirtyChecks,
+    ).toText();
+    // Nothing is written for someone who has never had a card.
+    if (wallet != null || _prefs.containsKey('cards_$scope')) {
+      await (wallet == null
+          ? _prefs.remove('cards_$scope')
+          : _prefs.setString('cards_$scope', wallet));
+    }
     await _prefs.setString('items_$scope', data);
     await _prefs.setStringList('dirty_$scope', dirty);
     await _prefs.setStringList('deleted_$scope', deleted);
     await _prefs.setBool('currency_dirty_$scope', currencyDirty);
-  }
-
-  /// Reads items one at a time, so a damaged one can't take the rest with it.
-  static (List<Subscription>, List<String>) _decode(String? raw) {
-    if (raw == null) return ([], []);
-    final Object? all;
-    try {
-      all = jsonDecode(raw);
-    } on FormatException {
-      return ([], [raw]);
-    }
-    if (all is! List) return ([], [raw]);
-    final items = <Subscription>[];
-    final damaged = <String>[];
-    for (final j in all) {
-      try {
-        items.add(Subscription.fromJson(j as Map<String, dynamic>));
-      } catch (e) {
-        debugPrint('Setting aside an unreadable item: $e');
-        damaged.add(jsonEncode(j));
-      }
-    }
-    return (items, damaged);
   }
 
   static final _random = Random.secure();
@@ -440,4 +727,110 @@ class AppStore extends ChangeNotifier {
     return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
         '${h.substring(16, 20)}-${h.substring(20)}';
   }
+}
+
+/// Reads a list one at a time, so a damaged one can't take the rest with it.
+/// Also returns the text of any that couldn't be read.
+(List<T>, List<String>) _decode<T>(
+  String? raw,
+  T Function(Map<String, dynamic>) read,
+) {
+  if (raw == null) return ([], []);
+  final Object? all;
+  try {
+    all = jsonDecode(raw);
+  } on FormatException {
+    return ([], [raw]);
+  }
+  return all is List ? _readAll(all, read) : ([], [raw]);
+}
+
+(List<T>, List<String>) _readAll<T>(
+  List<Object?> all,
+  T Function(Map<String, dynamic>) read,
+) {
+  final out = <T>[];
+  final damaged = <String>[];
+  for (final j in all) {
+    try {
+      out.add(read(j as Map<String, dynamic>));
+    } catch (e) {
+      debugPrint('Setting aside something unreadable: $e');
+      damaged.add(jsonEncode(j));
+    }
+  }
+  return (out, damaged);
+}
+
+/// A card that was just deleted, with everything needed to put it back.
+class DeletedCard {
+  const DeletedCard._(this._card, this._checks, this._items, this._withItems);
+  final PayCard _card;
+  final List<CardCheck> _checks;
+  final List<Subscription> _items;
+  final bool _withItems;
+
+  String get name => _card.name;
+}
+
+/// Cards and totals as they are kept on the phone, under one key, so they can't
+/// be saved halfway.
+class _Wallet {
+  _Wallet({
+    required this.cards,
+    required this.checks,
+    required this.dirtyCards,
+    required this.deletedCards,
+    required this.dirtyChecks,
+    this.damaged = const [],
+  });
+
+  _Wallet.empty([List<String> damaged = const []])
+    : this(
+        cards: [],
+        checks: [],
+        dirtyCards: {},
+        deletedCards: {},
+        dirtyChecks: {},
+        damaged: damaged,
+      );
+
+  factory _Wallet.read(String? raw) {
+    if (raw == null) return _Wallet.empty();
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final (cards, a) = _readAll(j['cards'] as List, PayCard.fromJson);
+      final (checks, b) = _readAll(j['checks'] as List, CardCheck.fromJson);
+      Set<String> ids(String k) => {...(j[k] as List).cast<String>()};
+      return _Wallet(
+        cards: cards,
+        checks: checks,
+        dirtyCards: ids('dirty_cards'),
+        deletedCards: ids('deleted_cards'),
+        dirtyChecks: ids('dirty_checks'),
+        damaged: [...a, ...b],
+      );
+    } catch (e) {
+      debugPrint('Could not read the cards: $e');
+      return _Wallet.empty([raw]);
+    }
+  }
+
+  final List<PayCard> cards;
+  final List<CardCheck> checks;
+  final Set<String> dirtyCards, deletedCards, dirtyChecks;
+  final List<String> damaged;
+
+  bool get isEmpty => cards.isEmpty && checks.isEmpty;
+
+  /// Null when there is nothing to keep.
+  String? toText() => isEmpty && deletedCards.isEmpty
+      ? null
+      : jsonEncode({
+          'cards': [for (final c in cards) c.toJson()],
+          'checks': [for (final c in checks) c.toJson()],
+          'dirty_cards': [...dirtyCards],
+          'deleted_cards': [...deletedCards],
+          'dirty_checks': [...dirtyChecks],
+        });
 }
