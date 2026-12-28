@@ -149,7 +149,11 @@ class _TickPocketAppState extends State<TickPocketApp> {
     builder: (context, child) {
       if (!isWide(context)) {
         return Theme(
-          data: buildTheme(Theme.of(context).brightness, phone: true),
+          data: buildTheme(
+            Theme.of(context).brightness,
+            phone: true,
+            blocks: kIsWeb,
+          ),
           child: child!,
         );
       }
@@ -173,7 +177,6 @@ class _TickPocketAppState extends State<TickPocketApp> {
           reminders: widget.reminders,
           today: _today,
           updater: widget.updater,
-          offerSeveral: true,
         ),
       },
     ),

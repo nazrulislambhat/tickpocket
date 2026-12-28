@@ -8,6 +8,7 @@ import '../data/store.dart';
 import '../services/reminder_style.dart';
 import '../services/reminders.dart';
 import '../services/updater.dart';
+import 'blocks/keep_safe.dart';
 import 'days/parts.dart';
 import 'items_page.dart';
 import 'links.dart';
@@ -211,6 +212,8 @@ class SettingsPage extends StatelessWidget {
               onPressed: store.syncing ? null : store.sync,
             ),
           )
+        else if (Config.hasBackend && context.blocks)
+          KeepSafe(onSignIn: () => _leave(context, session.goToSignIn))
         else if (Config.hasBackend)
           SettingRow(
             title: 'Not signed in',
@@ -223,7 +226,7 @@ class SettingsPage extends StatelessWidget {
           )
         else
           const SettingRow(
-            title: 'On this phone only',
+            title: kIsWeb ? 'In this browser only' : 'On this phone only',
             subtitle: "Accounts aren't connected in this build.",
           ),
         const SectionTitle('Reminders'),

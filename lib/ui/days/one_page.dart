@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/billing.dart';
+import '../../core/blocks.dart';
 import '../../core/standing.dart';
 import '../../core/things.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
+import '../blocks/block.dart';
+import '../cards_page.dart' show CardBlocksPage;
 import '../icon_art.dart';
 import '../theme.dart';
 import 'cancel_page.dart';
@@ -91,65 +94,124 @@ class OnePage extends StatelessWidget {
     },
   );
 
+  void _edit(BuildContext context, Subscription s) => unawaited(
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => FormPage(
+          store: store,
+          reminders: reminders,
+          today: today,
+          name: s.name,
+          existing: s,
+        ),
+      ),
+    ),
+  );
+
+  /// The days left, as big as they go.
+  List<Widget> _head(Standing x, Color colour) {
+    final s = x.sub;
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: !x.live
+                ? Align(
+                    alignment: Alignment.centerLeft,
+                    child: Tick(size: 110, color: colour),
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.bottomLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          x.days == 0 ? 'Today' : '${x.days.abs()}',
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(
+                            fontSize: x.days == 0 ? 84 : 150,
+                            height: 0.86,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: x.days == 0 ? -4 : -11,
+                            color: colour,
+                          ),
+                        ),
+                        if (x.days != 0) ...[
+                          const SizedBox(width: 18),
+                          Text(
+                            '${x.days.abs() == 1 ? 'day' : 'days'}'
+                            '${x.days < 0 ? ' late' : ''}',
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              fontSize: 30,
+                              height: 1.3,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -1.2,
+                              color: colour,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 12),
+          ArtIcon(IconArt.item(s), size: 120, color: colour),
+        ],
+      ),
+      const SizedBox(height: 22),
+      BigTitle(s.name, size: s.name.length > 18 ? 32 : 42),
+      const SizedBox(height: 18),
+    ];
+  }
+
+  /// What it takes and when, in one sentence.
+  List<Widget> _blockHead(BuildContext context, Standing x, BlockPaint paint) {
+    final s = x.sub, currency = store.currency;
+    final price = s.amountMinor == 0 ? null : currency.format(s.amountMinor);
+    final title = !x.live
+        ? s.name
+        : x.days < 0
+        ? '${s.name} was due ${inDays(x.days)}'
+        : price == null
+        ? '${s.name} ${inDays(x.days)}'
+        : '${s.name} takes $price ${inDays(x.days)}';
+    final year = s.amountMinor == 0 || s.cycle == BillingCycle.once
+        ? null
+        : 'That’s ${currency.format(s.yearMinor)} a year.';
+    return [
+      Align(
+        alignment: Alignment.centerLeft,
+        child: x.live
+            ? ArtIcon(IconArt.item(s), size: 150, color: paint.on)
+            : Tick(size: 130, color: paint.on),
+      ),
+      const SizedBox(height: 12),
+      Semantics(header: true, child: BlockText(title, size: 34, lines: 5)),
+      if (year != null) ...[
+        const SizedBox(height: 6),
+        BlockText(year, size: 18, weight: FontWeight.w500, lines: 2),
+      ],
+    ];
+  }
+
   Widget _page(BuildContext context, Standing x) {
     final c = context.colors, s = x.sub, next = x.next;
     final card = store.findCard(s.cardId);
     final colour = x.asks ? c.red : c.ink;
+    final paint = needsYou(x)
+        ? redPaint
+        : context.hue(paymentHues(store.items)[s.id] ?? usualHue(s.name));
     return DaysPage(
+      paint: paint,
+      trailing: context.blocks && x.live
+          ? LineButton('Edit', onPressed: () => _edit(context, s))
+          : null,
       bottom: _actions(context, x),
+      head: context.blocks ? _blockHead(context, x, paint) : _head(x, colour),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: !x.live
-                  ? Align(
-                      alignment: Alignment.centerLeft,
-                      child: Tick(size: 110, color: c.ink),
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.bottomLeft,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            x.days == 0 ? 'Today' : '${x.days.abs()}',
-                            textScaler: TextScaler.noScaling,
-                            style: TextStyle(
-                              fontSize: x.days == 0 ? 84 : 150,
-                              height: 0.86,
-                              fontWeight: FontWeight.w600,
-                              letterSpacing: x.days == 0 ? -4 : -11,
-                              color: colour,
-                            ),
-                          ),
-                          if (x.days != 0) ...[
-                            const SizedBox(width: 18),
-                            Text(
-                              '${x.days.abs() == 1 ? 'day' : 'days'}'
-                              '${x.days < 0 ? ' late' : ''}',
-                              textScaler: TextScaler.noScaling,
-                              style: TextStyle(
-                                fontSize: 30,
-                                height: 1.3,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -1.2,
-                                color: colour,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-            ),
-            const SizedBox(width: 12),
-            ArtIcon(IconArt.item(s), size: 120, color: colour),
-          ],
-        ),
-        const SizedBox(height: 22),
-        BigTitle(s.name, size: s.name.length > 18 ? 32 : 42),
-        const SizedBox(height: 18),
         for (final (label, value) in [
           ('Price', priceEvery(s, store.currency)),
           if (next != null && !s.cancelled)
@@ -164,12 +226,19 @@ class OnePage extends StatelessWidget {
                   ? () => unawaited(
                       Navigator.of(context).push<void>(
                         MaterialPageRoute(
-                          builder: (_) => CardPage(
-                            store: store,
-                            reminders: reminders,
-                            today: today,
-                            id: card.id,
-                          ),
+                          builder: (_) => context.blocks
+                              ? CardBlocksPage(
+                                  store: store,
+                                  reminders: reminders,
+                                  today: today,
+                                  id: card.id,
+                                )
+                              : CardPage(
+                                  store: store,
+                                  reminders: reminders,
+                                  today: today,
+                                  id: card.id,
+                                ),
                         ),
                       ),
                     )
@@ -252,6 +321,9 @@ class OnePage extends StatelessWidget {
         ),
       ];
     }
+    // Red where it needs an answer now.
+    final fill = context.blocks && needsYou(x) ? blockRed : null;
+    final onFill = fill == null ? null : Colors.white;
     final Widget main;
     if (x.cancelling) {
       main = ChoiceRow(
@@ -263,6 +335,8 @@ class OnePage extends StatelessWidget {
           ),
           MainButton(
             'It’s cancelled',
+            fill: fill,
+            color: onFill,
             onPressed: () async {
               final navigator = Navigator.of(context);
               await store.decide(id, Decision.cancelled, x.next);
@@ -274,6 +348,8 @@ class OnePage extends StatelessWidget {
     } else if (s.ask == Ask.pay) {
       main = MainButton(
         'I’ve paid it',
+        fill: fill,
+        color: onFill,
         onPressed: () => unawaited(decide(Decision.paid, x.next)),
       );
     } else {
@@ -287,6 +363,8 @@ class OnePage extends StatelessWidget {
           if (!x.kept)
             MainButton(
               'Keep',
+              fill: fill,
+              color: onFill,
               onPressed: () => unawaited(decide(Decision.keep, x.next)),
             ),
         ],
@@ -302,22 +380,12 @@ class OnePage extends StatelessWidget {
           'I haven’t paid the last one',
           onPressed: () => unawaited(store.decide(id, Decision.none)),
         ),
-      LineButton(
-        'Change the price or date',
-        onPressed: () => unawaited(
-          Navigator.of(context).push<void>(
-            MaterialPageRoute(
-              builder: (_) => FormPage(
-                store: store,
-                reminders: reminders,
-                today: today,
-                name: s.name,
-                existing: s,
-              ),
-            ),
-          ),
+      // Where pages are made of blocks, Edit is at the top.
+      if (!context.blocks)
+        LineButton(
+          'Change the price or date',
+          onPressed: () => _edit(context, s),
         ),
-      ),
     ];
   }
 }

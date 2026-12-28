@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/billing.dart';
+import '../../core/blocks.dart';
 import '../../core/cards.dart';
 import '../../data/store.dart';
 import '../../services/logos.dart';
 import '../../services/reminders.dart';
 import '../card_art.dart';
 import '../icon_art.dart';
+import '../blocks/block.dart';
 import '../theme.dart';
 import 'card_delete_page.dart';
 import 'icons_page.dart';
@@ -174,7 +176,9 @@ class _CardFormPageState extends State<CardFormPage> {
           ];
     final shown = _showAll ? available : available.take(5).toList();
     final remaining = available.length - shown.length;
-    final cm = _old == null ? null : widget.store.month(widget.today).of(_old.id);
+    final cm = _old == null
+        ? null
+        : widget.store.month(widget.today).of(_old.id);
     final expenseCount = cm?.items.length ?? 0;
     final expenseSummary = expenseCount == 0
         ? 'None yet'
@@ -185,12 +189,13 @@ class _CardFormPageState extends State<CardFormPage> {
       minute: _sundayMinute % 60,
     );
     return DaysPage(
+      paint: context.hue(
+        cardHues(widget.store.cards)[_old?.id] ?? BlockHue.blue,
+      ),
       bottom: [
         MainButton(
           trimmed.isEmpty ? 'Give it a name' : 'Save',
-          onPressed: _busy || trimmed.isEmpty
-              ? null
-              : () => unawaited(_save()),
+          onPressed: _busy || trimmed.isEmpty ? null : () => unawaited(_save()),
         ),
         if (_old != null)
           LineButton(
@@ -199,16 +204,16 @@ class _CardFormPageState extends State<CardFormPage> {
             onPressed: () => unawaited(_delete()),
           ),
       ],
-      children: [
+      head: [
         Row(
           children: [
-            Semantics(
-              button: true,
-              label: 'Change the icon',
-              excludeSemantics: true,
-              onTap: _pickIcon,
-              child: switch (previewArt) {
-                final CardMockupArt mockup => InkWell(
+            switch (previewArt) {
+              final CardMockupArt mockup when !context.blocks => Semantics(
+                button: true,
+                label: 'Change the icon',
+                excludeSemantics: true,
+                onTap: _pickIcon,
+                child: InkWell(
                   borderRadius: BorderRadius.circular(14),
                   onTap: _pickIcon,
                   child: Padding(
@@ -216,35 +221,18 @@ class _CardFormPageState extends State<CardFormPage> {
                     child: CardMockup(design: mockup.design, width: 96),
                   ),
                 ),
-                _ => Material(
-                  color: c.accent,
-                  borderRadius: BorderRadius.circular(22),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(22),
-                    onTap: _pickIcon,
-                    child: SizedBox.square(
-                      dimension: 72,
-                      child: Center(
-                        child: ArtIcon(
-                          previewArt,
-                          size: 50,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              },
-            ),
+              ),
+              _ => HeadIcon(
+                context.blocks ? cardIcon(preview) : previewArt,
+                onTap: _pickIcon,
+              ),
+            },
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  BigTitle(
-                    _old == null ? 'Add a card' : 'Edit card',
-                    size: 38,
-                  ),
+                  BigTitle(_old == null ? 'Add a card' : 'Edit card', size: 38),
                   Transform.translate(
                     offset: const Offset(-8, 0),
                     child: LineButton('Change the icon', onPressed: _pickIcon),
@@ -254,6 +242,8 @@ class _CardFormPageState extends State<CardFormPage> {
             ),
           ],
         ),
+      ],
+      children: [
         const FieldLabel('Name', top: 18),
         Semantics(
           label: 'Name',
@@ -267,7 +257,7 @@ class _CardFormPageState extends State<CardFormPage> {
             decoration: const InputDecoration(hintText: 'Blue card'),
           ),
         ),
-        if (matchedDesign != null)
+        if (matchedDesign != null && !context.blocks)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
@@ -428,7 +418,7 @@ class _PickItemRow extends StatelessWidget {
                   color: on ? c.accent : null,
                   border: Border.all(color: on ? c.accent : c.ink, width: 2.5),
                 ),
-                child: on ? const Tick(size: 16, color: Colors.white) : null,
+                child: on ? Tick(size: 16, color: c.onAccent) : null,
               ),
             ],
           ),

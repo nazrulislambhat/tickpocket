@@ -1,189 +1,241 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../core/billing.dart';
+import '../core/blocks.dart';
 import '../core/cards.dart';
 import '../core/dates.dart';
-import '../core/money.dart';
 import '../core/standing.dart';
 import '../core/things.dart';
 import '../data/store.dart';
 import '../services/reminders.dart';
-import 'badge.dart' show LogoTile;
-import 'cards_page.dart' show openCardDialog;
-import 'days/card_add_expense_page.dart';
+import 'blocks/block.dart';
+import 'blocks/first_page.dart';
+import 'blocks/keep_safe.dart';
+import 'blocks/panel.dart';
+import 'cards_page.dart' show cardLine;
+import 'days/cancel_page.dart';
 import 'days/check_page.dart' show openCardCheck;
-import 'days/month_page.dart'
-    show cardStatusOf, monthHeadlineNote, sortedCardsOf;
-import 'fit_width.dart';
+import 'days/form_page.dart';
+import 'days/one_page.dart';
+import 'days/parts.dart';
+import 'days/words.dart';
 import 'icon_art.dart';
-import 'renewal_row.dart';
-import 'rolling_text.dart';
 import 'theme.dart';
 import 'top_nav.dart';
 
-const _navy = Color(0xFF264B82);
-
-enum _ListFilter { all, bills, cards }
-
-/// Wide / web overview replacing the old calendar: Warm Crisp Editorial
-/// Dashboard or List view matching tickpocket.com.
+/// What is still to pay this month, as blocks: the next payment in red, then
+/// the rest from the most to the least expensive.
 class HomePage extends StatefulWidget {
   const HomePage({
     super.key,
     required this.store,
     required this.reminders,
     required this.today,
-    required this.onAddSeveral,
-    this.onAddCard,
-    this.onOpenCards,
+    required this.onAdd,
+    required this.onAddCard,
+    required this.onOpenCards,
+    required this.onEverything,
+    this.onSettings,
+    this.onSignIn,
   });
 
   final AppStore store;
   final Reminders reminders;
   final DateTime today;
-  final VoidCallback onAddSeveral;
-  final VoidCallback? onAddCard;
-  final VoidCallback? onOpenCards;
+  final VoidCallback onAdd;
+  final VoidCallback onAddCard;
+  final VoidCallback onOpenCards;
+  final VoidCallback onEverything;
+
+  /// Shown at the top on a phone. Computers have it in the navigation.
+  final VoidCallback? onSettings;
+
+  /// Given when nobody is signed in and signing in would keep the list safe.
+  final VoidCallback? onSignIn;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  late YearMonth _month = YearMonth.of(widget.today);
-  _ListFilter _filter = _ListFilter.all;
+  /// Picked on the first page, name by name.
+  final _picked = <String>[];
+  bool _adding = false;
+  bool _busy = false;
 
-  @override
-  void didUpdateWidget(HomePage old) {
-    super.didUpdateWidget(old);
-    if (old.today != widget.today &&
-        _month == YearMonth.of(old.today)) {
-      _month = YearMonth.of(widget.today);
-    }
-  }
+  AppStore get _store => widget.store;
+  DateTime get _tomorrow => widget.today.add(const Duration(days: 1));
 
-  void _edit([Subscription? s, DateTime? date]) => unawaited(
-    openEditor(
-      context,
-      store: widget.store,
+  Future<void> _open(Subscription s) => openPanel<void>(
+    context,
+    OnePage(
+      store: _store,
       reminders: widget.reminders,
       today: widget.today,
-      existing: s,
-      startDate: date,
+      id: s.id,
     ),
   );
 
-  Future<void> _addExpenseOn(PayCard card) async {
-    await openCardDialog<void>(
-      context,
-      CardAddExpensePage(
-        store: widget.store,
-        reminders: widget.reminders,
-        today: widget.today,
-        card: card,
-      ),
+  /// Saves an answer, says what happens next and offers to undo it.
+  Future<void> _decide(
+    Standing x,
+    Decision d,
+    String message, [
+    DateTime? again,
+  ]) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final accessible = MediaQuery.accessibleNavigationOf(context);
+    await _store.decide(x.sub.id, d, x.next, again);
+    if (!mounted) return;
+    showUndoSnack(
+      messenger,
+      message: message,
+      accessible: accessible,
+      onUndo: () => _store.save(x.sub),
     );
   }
 
-  Future<void> _answer(Standing x, Decision d) async {
-    final target = x.next ?? widget.today;
-    final DateTime? again = d == Decision.later
-        ? widget.today.add(const Duration(days: 1))
-        : null;
-    await widget.store.decide(x.sub.id, d, target, again);
+  Future<void> _once(Future<void> Function() action) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      await action();
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _yes(Standing x) => _once(() async {
+    final name = x.sub.name;
+    if (x.cancelling) return _gone(x);
+    if (x.sub.ask == Ask.pay) {
+      return _decide(x, Decision.paid, '$name is paid.');
+    }
+    return _decide(x, Decision.keep, 'Keeping $name.');
+  });
+
+  Future<void> _no(Standing x) => _once(() async {
+    final name = x.sub.name;
+    if (x.cancelling) {
+      return _decide(
+        x,
+        Decision.cancelling,
+        'We’ll ask about $name again tomorrow.',
+        _tomorrow,
+      );
+    }
+    if (x.sub.ask == Ask.pay) {
+      return _decide(
+        x,
+        Decision.later,
+        'We’ll ask about $name again tomorrow.',
+        _tomorrow,
+      );
+    }
+    await startCancelling(_store, x);
+    if (!mounted) return;
+    final gone = await openPanel<bool>(
+      context,
+      CancelPage(store: _store, item: x),
+    );
+    if (gone == true && mounted) await _gone(x);
+  });
+
+  Future<void> _gone(Standing x) {
+    final s = x.sub;
+    final saved = s.amountMinor == 0 || s.cycle == BillingCycle.once
+        ? ''
+        : ' ${_store.currency.format(s.yearMinor)} a year stays with you.';
+    return _decide(x, Decision.cancelled, '${s.name} is cancelled.$saved');
+  }
+
+  /// Asks for a price and a date for each thing that was picked.
+  Future<void> _addPicked() async {
+    if (_adding || _picked.isEmpty) return;
+    setState(() => _adding = true);
+    final all = [..._picked];
+    for (final (i, name) in all.indexed) {
+      final saved = await openPanel<bool>(
+        context,
+        FormPage(
+          store: _store,
+          reminders: widget.reminders,
+          today: widget.today,
+          name: name,
+          step: all.length > 1 ? '${i + 1} of ${all.length}' : null,
+          next: i + 1 < all.length ? all[i + 1] : null,
+        ),
+      );
+      if (!mounted) return;
+      if (saved != true) break;
+      _picked.remove(name);
+    }
+    setState(() => _adding = false);
+    if (_store.items.isNotEmpty) await widget.reminders.askIfNeeded();
+  }
+
+  Future<void> _check(List<CardMonth> cards) async {
+    final res = await openCardCheck(
+      context,
+      store: _store,
+      reminders: widget.reminders,
+      today: widget.today,
+      cardIds: [for (final m in cards) m.card.id],
+    );
+    if (res == 'see_all') widget.onOpenCards();
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: widget.store,
+    listenable: _store,
     builder: (context, _) {
-      final store = widget.store;
-      final currency = store.currency;
-      final currentMonth = YearMonth.of(widget.today);
-      final isCurrentMonth = _month == currentMonth;
-      final planDay = isCurrentMonth ? widget.today : _month.first;
-      final plan = store.month(planDay);
-      final checkPlan = store.month(widget.today);
-      final toCheck = checkPlan.toCheck;
-      final showStrip =
-          toCheck.isNotEmpty && !store.sundayQuietOn(widget.today);
-      final cards = sortedCardsOf(plan);
-      final rows = renewalsIn(store.items, _month);
-      final board = Board(store.items, widget.today);
-      final next = _month.plus(1);
-      final nextPlan = store.month(next.first);
-      final roomy = isRoomy(context);
-      final view = store.homeView;
-      final monthTitle = '${monthName(_month.month)} ${_month.year}';
-
+      final wide = isWide(context);
+      final List<Widget> children;
+      if (_adding ||
+          (_store.complete && _store.items.isEmpty && _store.cards.isEmpty)) {
+        children = [
+          if (!wide) _phoneTop(),
+          FirstPage(
+            picked: _picked,
+            onToggle: (name) => setState(
+              () => _picked.contains(name)
+                  ? _picked.remove(name)
+                  : _picked.add(name),
+            ),
+            onSearch: widget.onAdd,
+            onAdd: () => unawaited(_addPicked()),
+            onSignIn: widget.onSignIn,
+          ),
+        ];
+      } else if (_store.items.isEmpty && !_store.complete) {
+        // The account's list is still on its way.
+        children = [
+          if (!wide) _phoneTop(),
+          _Waiting(failed: _store.syncFailed, onRetry: _store.sync),
+        ];
+      } else {
+        children = _month(context, wide);
+      }
       return Scaffold(
-        body: SingleChildScrollView(
-          primary: false,
-          padding: const EdgeInsets.fromLTRB(32, 22, 32, 40),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: pageWidth - 64),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _toolbar(
-                    context,
-                    monthTitle: monthTitle,
-                    isCurrentMonth: isCurrentMonth,
-                    view: view,
-                    onPrev: () => setState(() => _month = _month.plus(-1)),
-                    onToday: () => setState(() => _month = currentMonth),
-                    onNext: () => setState(() => _month = next),
-                    onView: (v) => unawaited(store.setHomeView(v)),
-                  ),
-                  if (store.syncFailed) ...[
-                    const SizedBox(height: 12),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        icon: const Icon(Icons.cloud_off_outlined),
-                        label: const Text('Not synced. Try again'),
-                        onPressed: store.sync,
-                      ),
-                    ),
-                  ],
-                  if (showStrip) ...[
-                    const SizedBox(height: 16),
-                    _checkStrip(context, toCheck, currency),
-                  ],
-                  const SizedBox(height: 18),
-                  if (store.items.isEmpty && store.cards.isEmpty)
-                    _EmptyHero(
-                      onAdd: () => _edit(),
-                      onAddSeveral: widget.onAddSeveral,
-                      onAddCard: widget.onAddCard,
-                    )
-                  else if (view == HomeView.dashboard)
-                    _dashboard(
-                      context,
-                      roomy: roomy,
-                      plan: plan,
-                      cards: cards,
-                      rows: rows,
-                      asking: board.asking,
-                      currency: currency,
-                      next: next,
-                      nextPlan: nextPlan,
-                      isCurrentMonth: isCurrentMonth,
-                    )
-                  else
-                    _list(
-                      context,
-                      plan: plan,
-                      cards: cards,
-                      rows: rows,
-                      currency: currency,
-                      next: next,
-                      nextPlan: nextPlan,
-                    ),
-                ],
+        body: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            primary: false,
+            padding: wide
+                ? const EdgeInsets.fromLTRB(40, 20, 40, 48)
+                : const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: wide ? pageWidth - 80 : daysWidth,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
               ),
             ),
           ),
@@ -192,1523 +244,692 @@ class _HomePageState extends State<HomePage> {
     },
   );
 
-  Widget _toolbar(
-    BuildContext context, {
-    required String monthTitle,
-    required bool isCurrentMonth,
-    required HomeView view,
-    required VoidCallback onPrev,
-    required VoidCallback onToday,
-    required VoidCallback onNext,
-    required ValueChanged<HomeView> onView,
-  }) {
-    final c = context.colors;
-    Widget iconBtn(String tooltip, IconData icon, VoidCallback onPressed) =>
-        Material(
-          color: c.paper,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: c.line),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: IconButton(
-            tooltip: tooltip,
-            icon: Icon(icon, size: 18, color: c.ink),
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-            padding: EdgeInsets.zero,
-            onPressed: onPressed,
-          ),
-        );
+  Widget _phoneTop() => PhoneTop(
+    title: monthName(widget.today.month),
+    onSettings: widget.onSettings,
+  );
 
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 16,
-        runSpacing: 12,
-        children: [
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  monthTitle,
-                  style: TextStyle(
-                    fontSize: 30,
-                    height: 1.1,
-                    letterSpacing: -1.1,
-                    fontWeight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
-              ),
-              iconBtn('Previous month', Icons.chevron_left, onPrev),
-              iconBtn('Next month', Icons.chevron_right, onNext),
-              if (!isCurrentMonth)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 38),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    side: BorderSide(color: c.line),
-                  ),
-                  onPressed: onToday,
-                  child: const Text('Today', style: TextStyle(fontSize: 13)),
-                ),
-            ],
-          ),
-          _ViewSwitch(view: view, onChanged: onView),
-        ],
-      ),
-    );
-  }
+  List<Widget> _month(BuildContext context, bool wide) {
+    final store = _store, currency = store.currency;
+    final m = MonthBlocks(store.items, widget.today);
+    final hues = paymentHues(store.items);
+    final plan = store.month(widget.today);
+    final toCheck = store.sundayQuietOn(widget.today)
+        ? const <CardMonth>[]
+        : plan.toCheck;
+    final month = monthName(widget.today.month);
+    final gap = SizedBox(height: wide ? 12 : 8);
 
-  Widget _checkStrip(
-    BuildContext context,
-    List<CardMonth> toCheck,
-    Currency currency,
-  ) {
-    final c = context.colors;
-    final store = widget.store;
-    final n = toCheck.length;
-    final title = n == 1
-        ? '1 card to check this week'
-        : '$n cards to check this week';
-    return _EditorialCard(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 14,
-        runSpacing: 10,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: c.red,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Every Sunday',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: c.red,
-                      ),
-                    ),
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: c.ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                ),
-                onPressed: () => unawaited(store.putOffSunday(widget.today)),
-                child: const Text('Later'),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  backgroundColor: c.accent,
-                  foregroundColor: c.onAccent,
-                ),
-                onPressed: () => unawaited(() async {
-                  final res = await openCardCheck(
-                    context,
-                    store: store,
-                    reminders: widget.reminders,
-                    today: widget.today,
-                    cardIds: [for (final m in toCheck) m.card.id],
-                  );
-                  if (res == 'see_all') widget.onOpenCards?.call();
-                }()),
-                child: const Text('Start'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _dashboard(
-    BuildContext context, {
-    required bool roomy,
-    required MonthPlan plan,
-    required List<CardMonth> cards,
-    required List<Renewal> rows,
-    required List<Standing> asking,
-    required Currency currency,
-    required YearMonth next,
-    required MonthPlan nextPlan,
-    required bool isCurrentMonth,
-  }) {
-    final c = context.colors;
-    final budgetSheet = _BudgetSheetCard(
-      plan: plan,
-      cards: cards,
-      looseCount: plan.loose.length,
-      currency: currency,
-      today: widget.today,
-      month: _month,
-      next: next,
-      nextTotal: nextPlan.dueMinor,
-      onNextMonth: () => setState(() => _month = next),
-      onOpenCards: widget.onOpenCards,
-    );
-
-    final actionCard = _ActionCheckInCard(
-      asking: isCurrentMonth ? asking : const [],
-      upcoming: rows,
-      currency: currency,
-      today: widget.today,
-      month: _month,
-      store: widget.store,
-      onAnswer: _answer,
-      onEdit: (s) => _edit(s),
-      onAdd: () => _edit(null, _month.first),
-    );
-
-    final cardsDeck = _YourCardsSection(
-      cards: cards,
-      currency: currency,
-      onOpenCards: widget.onOpenCards,
-      onAddCard: widget.onAddCard,
-      onAddExpense: _addExpenseOn,
-    );
-
-    final monthPayments = _MonthPaymentsCard(
-      title: 'Due in ${monthName(_month.month)}',
-      rows: rows,
-      currency: currency,
-      today: widget.today,
-      store: widget.store,
-      onEdit: (s) => _edit(s),
-      onAdd: () => _edit(null, isCurrentMonth ? widget.today : _month.first),
-      trailingAction: TextButton(
-        onPressed: () => unawaited(widget.store.setHomeView(HomeView.list)),
-        child: Text('Open list view', style: TextStyle(color: c.muted)),
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (roomy)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 5, child: budgetSheet),
-              const SizedBox(width: 24),
-              Expanded(
-                flex: 7,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    actionCard,
-                    const SizedBox(height: 18),
-                    cardsDeck,
-                  ],
-                ),
-              ),
-            ],
-          )
-        else ...[
-          budgetSheet,
-          const SizedBox(height: 18),
-          actionCard,
-          const SizedBox(height: 18),
-          cardsDeck,
-        ],
-        const SizedBox(height: 22),
-        monthPayments,
-      ],
-    );
-  }
-
-  Widget _list(
-    BuildContext context, {
-    required MonthPlan plan,
-    required List<CardMonth> cards,
-    required List<Renewal> rows,
-    required Currency currency,
-    required YearMonth next,
-    required MonthPlan nextPlan,
-  }) {
-    final c = context.colors;
-    final store = widget.store;
-    final month = monthName(_month.month);
-    final diff = plan.differenceMinor;
-    final hasPlan = plan.cards.any((x) => x.hasPlan);
-    final filteredRows = _filter == _ListFilter.cards
-        ? const <Renewal>[]
-        : rows;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _EditorialCard(
-          padding: const EdgeInsets.all(20),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 16,
-            runSpacing: 12,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$month summary',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: c.muted,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 12,
-                    runSpacing: 6,
-                    children: [
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: RollingText(
-                          currency.format(plan.dueMinor),
-                          style: TextStyle(
-                            fontSize: 36,
-                            height: 1.05,
-                            letterSpacing: -1.6,
-                            fontWeight: FontWeight.w600,
-                            color: c.ink,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                      if (hasPlan)
-                        _StatusBadge(
-                          text: diff > 0
-                              ? '+${currency.format(diff)} over plan'
-                              : diff < 0
-                              ? '${currency.format(-diff)} under plan'
-                              : 'As planned',
-                          alert: diff > 0,
-                          good: diff <= 0,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Bills & subscriptions ${currency.format(plan.looseMinor)}'
-                    '${cards.isEmpty ? '' : '  ·  Cards ${currency.format(plan.cardsMinor)}'}',
-                    style: TextStyle(fontSize: 14, color: c.muted),
-                  ),
-                ],
-              ),
-              if (cards.isNotEmpty)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final (value, label) in const [
-                      (_ListFilter.all, 'All'),
-                      (_ListFilter.bills, 'Bills'),
-                      (_ListFilter.cards, 'Cards'),
-                    ])
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: _filter == value,
-                        onSelected: (_) => setState(() => _filter = value),
-                      ),
-                  ],
-                ),
-            ],
+    return [
+      if (!wide) _phoneTop(),
+      if (store.syncFailed)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.cloud_off_outlined),
+            label: const Text('Not synced. Try again'),
+            onPressed: store.sync,
           ),
         ),
-        if (cards.isNotEmpty && _filter != _ListFilter.bills) ...[
-          const SizedBox(height: 18),
-          _EditorialCard(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-            child: Column(
+      if (!m.allPaid) ...[
+        BigNumber(
+          amount: currency.format(m.toPayMinor),
+          words: wide ? 'still to pay in $month' : 'still to pay',
+          size: wide ? (isRoomy(context) ? 100 : 84) : 58,
+        ),
+        SizedBox(height: wide ? 22 : 16),
+      ],
+      if (toCheck.isNotEmpty) ...[
+        _CheckBlock(
+          cards: toCheck,
+          paint: context.hue(cardHues(store.cards)[toCheck.first.card.id]!),
+          onStart: () => unawaited(_check(toCheck)),
+          onLater: () => unawaited(store.putOffSunday(widget.today)),
+        ),
+        gap,
+      ],
+      if (wide)
+        ..._wide(context, m, hues, plan)
+      else ...[
+        _first(context, m, hues, tall: false),
+        gap,
+        BlockRows(
+          most: _most(context),
+          lead: 1.4,
+          blocks: [
+            for (final x in m.rest)
+              (size) => _payment(context, x, hues, size: size),
+            (size) => _paidTile(context, m, size),
+          ],
+        ),
+      ],
+      if (widget.onSignIn case final signIn?) ...[
+        gap,
+        KeepSafe(onSignIn: signIn),
+      ],
+    ];
+  }
+
+  int _most(BuildContext context) => switch (context.textGrowth) {
+    > 1.45 => 1,
+    > 1.15 => 2,
+    _ => 3,
+  };
+
+  /// The next payment, or a big tick when nothing is left.
+  Widget _first(
+    BuildContext context,
+    MonthBlocks m,
+    Map<String, BlockHue> hues, {
+    required bool tall,
+  }) {
+    final x = m.first;
+    if (x == null) {
+      return _AllPaid(
+        month: m,
+        total: _store.currency.format(m.paidMinor),
+        tall: tall,
+      );
+    }
+    return _NextBlock(
+      item: x,
+      price: x.sub.amountMinor == 0
+          ? ''
+          : '${_store.currency.format(x.sub.amountMinor)}. ',
+      paint: needsYou(x) ? redPaint : context.hue(hues[x.sub.id]!),
+      tall: tall,
+      onOpen: () => unawaited(_open(x.sub)),
+      onYes: () => unawaited(_yes(x)),
+      onNo: () => unawaited(_no(x)),
+    );
+  }
+
+  Widget _payment(
+    BuildContext context,
+    ToPay x,
+    Map<String, BlockHue> hues, {
+    required double size,
+  }) {
+    final s = x.sub;
+    final day = ordinal(x.date.day);
+    final price = x.minor == 0 ? '' : _store.currency.format(x.minor);
+    final when = x.count > 1
+        ? '${x.count} times'
+        : x.date == widget.today
+        ? 'today'
+        : size >= 22
+        ? 'on the $day'
+        : day;
+    final detail = price.isEmpty
+        ? when
+        : size >= 30 && x.count == 1
+        ? '$price $when'
+        : '$price, ${x.count == 1 && x.date != widget.today ? day : when}';
+    return IconBlock(
+      paint: context.hue(hues[s.id]!),
+      art: IconArt.item(s),
+      name: s.name,
+      detail: detail,
+      size: size,
+      label:
+          '${s.name}, ${price.isEmpty ? '' : '$price, '}'
+          '${x.count > 1 ? '${x.count} payments, next on' : ''} '
+          '${x.date.day} ${monthName(x.date.month)}',
+      onTap: () => unawaited(_open(s)),
+    );
+  }
+
+  /// On a phone: how many are paid, which also leads to the full list.
+  Widget _paidTile(BuildContext context, MonthBlocks m, double size) {
+    final n = m.paid.length;
+    return IconBlock(
+      paint: context.quietPaint,
+      art: null,
+      tick: n > 0,
+      name: n > 0 ? '$n paid' : 'Everything',
+      detail: '',
+      size: size,
+      label: n > 0 ? '$n paid. See everything' : 'See everything',
+      onTap: widget.onEverything,
+    );
+  }
+
+  List<Widget> _wide(
+    BuildContext context,
+    MonthBlocks m,
+    Map<String, BlockHue> hues,
+    MonthPlan plan,
+  ) {
+    const gap = 12.0;
+    final roomy = isRoomy(context);
+    final grow = context.textGrowth;
+    // Fills the window when it can, so the page is seen in one go.
+    final free = MediaQuery.sizeOf(context).height - 276;
+    final height = free.clamp(540.0, 680.0) * grow;
+    Widget tile(int i, double size) =>
+        _payment(context, m.rest[i], hues, size: size);
+
+    final left = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(flex: 20, child: _first(context, m, hues, tall: true)),
+        if (m.rest.length > 2) ...[
+          const SizedBox(height: gap),
+          Expanded(
+            flex: 9,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Cards',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: c.ink,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      currency.format(plan.cardsMinor),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: c.ink,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                for (final cm in cards)
-                  () {
-                    final (status, over) = cardStatusOf(cm, currency);
-                    return InkWell(
-                      onTap: widget.onOpenCards,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        decoration: BoxDecoration(
-                          border: Border(top: BorderSide(color: c.line)),
-                        ),
-                        child: Row(
-                          children: [
-                            ArtIcon(
-                              IconArt.card(cm.card),
-                              size: 38,
-                              color: over ? c.red : c.ink,
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    cm.card.name,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                      color: c.ink,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '$status · ${cm.items.length} '
-                                    '${cm.items.length == 1 ? 'expense' : 'expenses'}',
-                                    style: TextStyle(
-                                      fontSize: 13.5,
-                                      color: over ? c.red : c.muted,
-                                      fontWeight: over
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 36),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                              ),
-                              onPressed: () =>
-                                  unawaited(_addExpenseOn(cm.card)),
-                              child: const Text('+ Expense'),
-                            ),
-                            const SizedBox(width: 8),
-                            FitWidth(
-                              child: Text(
-                                currency.format(cm.amountMinor),
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: over ? c.red : c.ink,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }(),
+                Expanded(child: tile(2, 22)),
+                if (m.rest.length > 3) ...[
+                  const SizedBox(width: gap),
+                  Expanded(child: tile(3, 22)),
+                ],
               ],
             ),
           ),
         ],
-        if (_filter != _ListFilter.cards) ...[
-          const SizedBox(height: 18),
-          _MonthPaymentsCard(
-            title: 'Payments in $month',
-            rows: filteredRows,
-            currency: currency,
-            today: widget.today,
-            store: store,
-            onEdit: (s) => _edit(s),
-            onAdd: () =>
-                _edit(null, _month == YearMonth.of(widget.today) ? widget.today : _month.first),
-          ),
-        ],
-        if (nextPlan.dueMinor > 0) ...[
-          const SizedBox(height: 14),
-          Align(
-            alignment: Alignment.centerRight,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => setState(() => _month = next),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
+      ],
+    );
+    final middle = m.rest.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 17, child: tile(0, 36)),
+              if (m.rest.length > 1) ...[
+                const SizedBox(height: gap),
+                Expanded(flex: 10, child: tile(1, 26)),
+              ],
+            ],
+          );
+    final side = [
+      for (final c in _sideCards(context, plan)) c,
+      _PaidPanel(month: m, store: _store),
+    ];
+    final more = m.rest.length > 4 ? m.rest.sublist(4) : const <ToPay>[];
+    final across = roomy ? 4 : 3;
+
+    return [
+      SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 5, child: left),
+            if (middle != null) ...[
+              const SizedBox(width: gap),
+              Expanded(flex: 4, child: middle),
+            ],
+            if (roomy) ...[
+              const SizedBox(width: gap),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'Next month: ${monthName(next.month)}'
-                      '${next.year == widget.today.year ? '' : ' ${next.year}'}',
-                      style: TextStyle(fontSize: 14, color: c.muted),
-                    ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          currency.format(nextPlan.dueMinor),
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: c.ink,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.chevron_right, size: 18, color: c.muted),
-                      ],
-                    ),
+                    for (final (i, w) in side.indexed) ...[
+                      if (i > 0) const SizedBox(height: gap),
+                      Expanded(child: w),
+                    ],
                   ],
                 ),
               ),
+            ],
+          ],
+        ),
+      ),
+      for (var i = 0; i < more.length; i += across) ...[
+        const SizedBox(height: gap),
+        SizedBox(
+          height: 148 * grow,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var k = i; k < math.min(i + across, more.length); k++) ...[
+                if (k > i) const SizedBox(width: gap),
+                Expanded(child: _payment(context, more[k], hues, size: 20)),
+              ],
+            ],
+          ),
+        ),
+      ],
+      if (!roomy) ...[
+        const SizedBox(height: gap),
+        SizedBox(
+          height: 190 * grow,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, w) in side.indexed) ...[
+                if (i > 0) const SizedBox(width: gap),
+                Expanded(child: w),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ];
+  }
+
+  /// Up to two cards beside the payments, or an offer to add the first.
+  List<Widget> _sideCards(BuildContext context, MonthPlan plan) {
+    final cards = [...plan.cards]
+      ..sort((a, b) => b.amountMinor.compareTo(a.amountMinor));
+    if (cards.isEmpty) {
+      return [
+        IconBlock(
+          paint: context.hue(BlockHue.blue),
+          art: ShapeArt.icon('credit-card'),
+          name: 'Pay by credit card?',
+          detail: 'Add it, check it on Sundays',
+          size: 22,
+          onTap: widget.onAddCard,
+        ),
+      ];
+    }
+    final hues = cardHues(_store.cards);
+    final shown = cards.length > 2 ? 1 : cards.length;
+    return [
+      for (final cm in cards.take(shown))
+        IconBlock(
+          paint: context.hue(hues[cm.card.id]!),
+          art: cardIcon(cm.card),
+          name: cm.card.name,
+          detail: cardLine(cm, _store.currency, widget.today),
+          size: 22,
+          onTap: widget.onOpenCards,
+        ),
+      if (cards.length > shown)
+        IconBlock(
+          paint: context.quietPaint,
+          art: ShapeArt.icon('credit-card'),
+          name: '${cards.length - shown} more cards',
+          detail: '',
+          size: 22,
+          onTap: widget.onOpenCards,
+        ),
+    ];
+  }
+}
+
+/// The page's name and the way to Settings, on a phone.
+class PhoneTop extends StatelessWidget {
+  const PhoneTop({super.key, required this.title, this.onSettings});
+  final String title;
+  final VoidCallback? onSettings;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 2),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.6,
+              color: context.colors.ink,
+            ),
+          ),
+        ),
+        if (onSettings != null) LineButton('Settings', onPressed: onSettings),
+      ],
+    ),
+  );
+}
+
+/// The next payment, with its question when there is one.
+class _NextBlock extends StatelessWidget {
+  const _NextBlock({
+    required this.item,
+    required this.price,
+    required this.paint,
+    required this.tall,
+    required this.onOpen,
+    required this.onYes,
+    required this.onNo,
+  });
+
+  final Standing item;
+  final String price;
+  final BlockPaint paint;
+
+  /// Fills the height it is given, with bigger words.
+  final bool tall;
+  final VoidCallback onOpen, onYes, onNo;
+
+  @override
+  Widget build(BuildContext context) {
+    final x = item, s = x.sub;
+    final title = x.days < 0
+        ? '${s.name} was due ${inDays(x.days)}'
+        : '${s.name} ${inDays(x.days)}';
+    final question = !needsYou(x)
+        ? (x.kept ? 'You’re keeping it.' : 'Nothing to do yet.')
+        : x.cancelling
+        ? 'Did they confirm?'
+        : s.ask == Ask.pay
+        ? (x.days > 0 ? 'Paid it already?' : 'Have you paid it?')
+        : 'Still using it?';
+    final (no, yes) = x.cancelling
+        ? ('Not yet', 'It’s cancelled')
+        : s.ask == Ask.pay
+        ? ('Later', 'Paid')
+        : ('Cancel', 'Keep');
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final roomy = tall && box.maxWidth > 440;
+        final icon = roomy ? 140.0 : 88.0;
+        final head = Row(
+          children: [
+            Transform.translate(
+              offset: const Offset(-6, 0),
+              child: ArtIcon(IconArt.item(s), size: icon, color: paint.on),
+            ),
+            SizedBox(width: roomy ? 12 : 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  BlockText(title, size: roomy ? 36 : 27, lines: 3),
+                  const SizedBox(height: 3),
+                  BlockText(
+                    '$price$question',
+                    size: roomy ? 20 : 17,
+                    weight: FontWeight.w500,
+                    lines: 2,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+        final buttons = !needsYou(x)
+            ? null
+            : ChoiceRow(
+                children: [
+                  MainButton(
+                    no,
+                    outline: paint.on,
+                    height: 60,
+                    size: 20,
+                    radius: 20,
+                    onPressed: onNo,
+                  ),
+                  MainButton(
+                    yes,
+                    fill: paint.on,
+                    color: paint.fill,
+                    height: 60,
+                    size: 20,
+                    radius: 20,
+                    onPressed: onYes,
+                  ),
+                ],
+              );
+        return Block(
+          paint: paint,
+          radius: tall ? 32 : 30,
+          padding: EdgeInsets.all(tall ? 24 : 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  hint: 'Opens the payment',
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onOpen,
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: head,
+                    ),
+                  ),
+                ),
+              ),
+              if (tall) const Spacer(),
+              if (buttons != null) ...[const SizedBox(height: 14), buttons],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AllPaid extends StatelessWidget {
+  const _AllPaid({
+    required this.month,
+    required this.total,
+    required this.tall,
+  });
+  final MonthBlocks month;
+  final String total;
+  final bool tall;
+
+  @override
+  Widget build(BuildContext context) {
+    final next = month.next;
+    final then = next == null
+        ? ''
+        : ' Next is ${next.sub.name}, on ${next.next!.day}\u00A0'
+              '${monthName(next.next!.month)}.';
+    final words = [
+      const BlockText('All paid.', size: 68),
+      const SizedBox(height: 6),
+      BlockText(
+        month.paidMinor == 0
+            ? 'Nothing due this month.$then'
+            : '$total this month.$then',
+        size: 19,
+        weight: FontWeight.w500,
+        lines: 4,
+      ),
+    ];
+    return Block(
+      paint: greenPaint,
+      radius: 32,
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (tall)
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => Align(
+                  alignment: Alignment.topLeft,
+                  child: Tick(
+                    size: math.min(box.maxHeight * 0.9, 240),
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            )
+          else
+            const Align(
+              alignment: Alignment.topLeft,
+              child: Tick(size: 200, color: Colors.white),
+            ),
+          const SizedBox(height: 12),
+          ...words,
+        ],
+      ),
+    );
+  }
+}
+
+/// The Sunday question, in the colour of the first card.
+class _CheckBlock extends StatelessWidget {
+  const _CheckBlock({
+    required this.cards,
+    required this.paint,
+    required this.onStart,
+    required this.onLater,
+  });
+  final List<CardMonth> cards;
+  final BlockPaint paint;
+  final VoidCallback onStart, onLater;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = cards.length;
+    final words = Row(
+      children: [
+        ArtIcon(ShapeArt.icon('credit-card'), size: 64, color: paint.on),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              BlockText(
+                n == 1
+                    ? '1 card to check this week'
+                    : '$n cards to check this week',
+                size: 25,
+                lines: 3,
+              ),
+              const BlockText(
+                'Type the full total on each one.',
+                size: 17,
+                weight: FontWeight.w500,
+                lines: 2,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final buttons = ChoiceRow(
+      children: [
+        MainButton(
+          'Later',
+          outline: paint.on,
+          height: 56,
+          size: 19,
+          radius: 20,
+          onPressed: onLater,
+        ),
+        MainButton(
+          'Start',
+          fill: paint.on,
+          color: paint.fill,
+          height: 56,
+          size: 19,
+          radius: 20,
+          onPressed: onStart,
+        ),
+      ],
+    );
+    return Block(
+      paint: paint,
+      radius: 30,
+      child: isWide(context)
+          ? Row(
+              children: [
+                Expanded(child: words),
+                const SizedBox(width: 24),
+                SizedBox(width: 300, child: buttons),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [words, const SizedBox(height: 14), buttons],
+            ),
+    );
+  }
+}
+
+/// What is already paid, on a computer.
+class _PaidPanel extends StatelessWidget {
+  const _PaidPanel({required this.month, required this.store});
+  final MonthBlocks month;
+  final AppStore store;
+
+  @override
+  Widget build(BuildContext context) => Block(
+    paint: context.quietPaint,
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final paid = month.paid.reversed.toList();
+        final line = MediaQuery.textScalerOf(context).scale(17) * 1.75;
+        final head = MediaQuery.textScalerOf(context).scale(22) * 1.5;
+        final fits = math.max(0, ((box.maxHeight - head) / line).floor());
+        // The last line says how many more there are.
+        final shown = paid.length <= fits ? paid.length : math.max(0, fits - 1);
+        Widget row(String a, String b) => SizedBox(
+          height: line,
+          child: Row(
+            children: [
+              Expanded(child: BlockText(a, size: 17, weight: FontWeight.w500)),
+              const SizedBox(width: 12),
+              BlockText(b, size: 17, weight: FontWeight.w500),
+            ],
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: head,
+              child: BlockText(
+                paid.isEmpty ? 'Nothing paid yet' : 'Paid',
+                size: 22,
+              ),
+            ),
+            for (final x in paid.take(shown))
+              row(
+                x.sub.name,
+                x.minor == 0 ? '' : store.currency.format(x.minor),
+              ),
+            if (paid.length > shown && fits > 0)
+              row('And ${paid.length - shown} more', ''),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Before an account's list has arrived for the first time.
+class _Waiting extends StatelessWidget {
+  const _Waiting({required this.failed, required this.onRetry});
+  final bool failed;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: BlockText(
+            failed ? 'We couldn’t get your list.' : 'Getting your list…',
+            size: 34,
+            lines: 3,
+          ),
+        ),
+        if (failed) ...[
+          const SizedBox(height: 16),
+          SizedBox(
+            width: 220,
+            child: MainButton(
+              'Try again',
+              height: 60,
+              size: 20,
+              radius: 20,
+              onPressed: onRetry,
             ),
           ),
         ],
       ],
-    );
-  }
-}
-
-class _EditorialCard extends StatelessWidget {
-  const _EditorialCard({
-    required this.child,
-    this.padding = const EdgeInsets.all(22),
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.paper,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: c.line),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: c.shadow * 0.28),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Padding(padding: padding, child: child),
-    );
-  }
-}
-
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({
-    required this.text,
-    this.alert = false,
-    this.good = false,
-  });
-
-  final String text;
-  final bool alert;
-  final bool good;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final fg = alert ? c.red : good ? c.paid : c.muted;
-    final bg = alert
-        ? c.red.withValues(alpha: 0.1)
-        : good
-        ? c.paid.withValues(alpha: 0.1)
-        : c.chip;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: fg,
-        ),
-      ),
-    );
-  }
-}
-
-class _ViewSwitch extends StatelessWidget {
-  const _ViewSwitch({required this.view, required this.onChanged});
-
-  final HomeView view;
-  final ValueChanged<HomeView> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    Widget item(HomeView v, IconData icon, String label) {
-      final on = view == v;
-      return Semantics(
-        button: true,
-        selected: on,
-        child: Material(
-          color: on ? c.button : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => onChanged(v),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 16,
-                    color: on ? c.onButton : c.muted,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                      color: on ? c.onButton : c.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: c.paper,
-        border: Border.all(color: c.line),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          item(HomeView.dashboard, Icons.grid_view_rounded, 'Dashboard'),
-          item(HomeView.list, Icons.format_list_bulleted, 'List'),
-        ],
-      ),
-    );
-  }
-}
-
-class _BudgetSheetCard extends StatelessWidget {
-  const _BudgetSheetCard({
-    required this.plan,
-    required this.cards,
-    required this.looseCount,
-    required this.currency,
-    required this.today,
-    required this.month,
-    required this.next,
-    required this.nextTotal,
-    required this.onNextMonth,
-    this.onOpenCards,
-  });
-
-  final MonthPlan plan;
-  final List<CardMonth> cards;
-  final int looseCount;
-  final Currency currency;
-  final DateTime today;
-  final YearMonth month;
-  final YearMonth next;
-  final int nextTotal;
-  final VoidCallback onNextMonth;
-  final VoidCallback? onOpenCards;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final mName = monthName(month.month);
-    final diff = plan.differenceMinor;
-    final hasPlan = plan.cards.any((x) => x.hasPlan);
-    final cardsOver = cards.fold(0, (s, x) => s + x.overMinor);
-    final cardsBase = (plan.cardsMinor - cardsOver).clamp(0, plan.cardsMinor);
-    final loose = plan.looseMinor;
-    final totalSeg = loose + cardsBase + cardsOver;
-
-    String statusLabel() {
-      if (!hasPlan) {
-        return cards.isEmpty
-            ? '$looseCount ${looseCount == 1 ? 'bill' : 'bills'}'
-            : '${cards.length} ${cards.length == 1 ? 'card' : 'cards'}';
-      }
-      if (diff > 0) return '+${currency.format(diff)} over plan';
-      if (diff < 0) return '${currency.format(-diff)} under plan';
-      return 'As planned';
-    }
-
-    return _EditorialCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              Text(
-                '$mName budget',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: c.muted,
-                ),
-              ),
-              _StatusBadge(
-                text: statusLabel(),
-                alert: hasPlan && diff > 0,
-                good: hasPlan && diff <= 0,
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: RollingText(
-              currency.format(plan.dueMinor),
-              style: TextStyle(
-                fontSize: 42,
-                height: 1.05,
-                letterSpacing: -1.8,
-                fontWeight: FontWeight.w600,
-                color: c.ink,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            cards.isEmpty
-                ? 'Total due in $mName'
-                : 'Total due across bills and ${cards.length} '
-                      '${cards.length == 1 ? 'card' : 'cards'}',
-            style: TextStyle(fontSize: 13.5, color: c.muted),
-          ),
-          const SizedBox(height: 16),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(5),
-            child: SizedBox(
-              height: 9,
-              child: totalSeg <= 0
-                  ? ColoredBox(color: c.chip)
-                  : Row(
-                      children: [
-                        if (loose > 0)
-                          Expanded(flex: loose, child: ColoredBox(color: c.ink)),
-                        if (loose > 0 && (cardsBase > 0 || cardsOver > 0))
-                          const SizedBox(width: 2),
-                        if (cardsBase > 0)
-                          Expanded(
-                            flex: cardsBase,
-                            child: const ColoredBox(color: _navy),
-                          ),
-                        if (cardsBase > 0 && cardsOver > 0)
-                          const SizedBox(width: 2),
-                        if (cardsOver > 0)
-                          Expanded(
-                            flex: cardsOver,
-                            child: ColoredBox(color: c.red),
-                          ),
-                      ],
-                    ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _sheetRow(
-            context,
-            label: cards.isEmpty
-                ? 'Bills & subscriptions'
-                : 'Direct debits & bills',
-            value: currency.format(plan.looseMinor),
-          ),
-          for (final cm in cards)
-            _sheetRow(
-              context,
-              label: cm.card.name,
-              value: currency.format(cm.amountMinor),
-              alert: cm.hasPlan && cm.overMinor > 0,
-              onTap: onOpenCards,
-            ),
-          if (cards.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              monthHeadlineNote(plan, currency, today),
-              style: TextStyle(fontSize: 12.5, color: c.muted),
-            ),
-          ],
-          if (nextTotal > 0) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.only(top: 12),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: c.line)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: onNextMonth,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${monthName(next.month)}'
-                          '${next.year == today.year ? '' : ' ${next.year}'}',
-                          style: TextStyle(fontSize: 13.5, color: c.muted),
-                        ),
-                      ),
-                      FitWidth(
-                        child: Text(
-                          currency.format(nextTotal),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: c.ink,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(Icons.chevron_right, size: 16, color: c.muted),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _sheetRow(
-    BuildContext context, {
-    required String label,
-    required String value,
-    bool alert = false,
-    VoidCallback? onTap,
-  }) {
-    final c = context.colors;
-    final row = Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: c.line.withValues(alpha: 0.7))),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 14, color: c.muted),
-            ),
-          ),
-          const SizedBox(width: 12),
-          FitWidth(
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: alert ? c.red : c.ink,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    return onTap == null ? row : InkWell(onTap: onTap, child: row);
-  }
-}
-
-class _ActionCheckInCard extends StatelessWidget {
-  const _ActionCheckInCard({
-    required this.asking,
-    required this.upcoming,
-    required this.currency,
-    required this.today,
-    required this.month,
-    required this.store,
-    required this.onAnswer,
-    required this.onEdit,
-    required this.onAdd,
-  });
-
-  final List<Standing> asking;
-  final List<Renewal> upcoming;
-  final Currency currency;
-  final DateTime today;
-  final YearMonth month;
-  final AppStore store;
-  final Future<void> Function(Standing, Decision) onAnswer;
-  final ValueChanged<Subscription> onEdit;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final shownAsking = asking.take(2).toList();
-    final preview = upcoming.take(3).toList();
-
-    return _EditorialCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      shownAsking.isNotEmpty
-                          ? 'Before each bill'
-                          : 'Month check-in',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: shownAsking.isNotEmpty ? c.red : c.paid,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      shownAsking.isNotEmpty
-                          ? 'Keep, cancel, or pay'
-                          : preview.isEmpty
-                          ? 'Nothing due in ${monthName(month.month)}'
-                          : 'All caught up for now',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.4,
-                        color: c.ink,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                ),
-                onPressed: onAdd,
-                child: const Text('+ Add'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (shownAsking.isNotEmpty)
-            for (final (i, x) in shownAsking.indexed)
-              Container(
-                margin: EdgeInsets.only(top: i == 0 ? 0 : 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: c.background,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: c.line),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, box) {
-                    final info = InkWell(
-                      onTap: () => onEdit(x.sub),
-                      child: Row(
-                        children: [
-                          LogoTile.of(x.sub, size: 36),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  x.sub.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                    color: c.ink,
-                                  ),
-                                ),
-                                Text(
-                                  [
-                                    dayWord(x.next!, today),
-                                    currency.priceOf(x.sub),
-                                    if (store.cards.isNotEmpty)
-                                      store.findCard(x.sub.cardId)?.name ??
-                                          'Direct debit',
-                                  ].join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: c.muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                    final buttons = Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: const Size(0, 34),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            side: BorderSide(color: c.line),
-                          ),
-                          onPressed: () => unawaited(
-                            onAnswer(
-                              x,
-                              x.sub.ask == Ask.keep
-                                  ? Decision.cancelled
-                                  : Decision.later,
-                            ),
-                          ),
-                          child: Text(
-                            x.sub.ask == Ask.keep ? 'Cancel' : 'Later',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 34),
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            backgroundColor: c.button,
-                            foregroundColor: c.onButton,
-                          ),
-                          onPressed: () => unawaited(
-                            onAnswer(
-                              x,
-                              x.sub.ask == Ask.keep
-                                  ? Decision.keep
-                                  : Decision.paid,
-                            ),
-                          ),
-                          child: Text(
-                            x.sub.ask == Ask.keep ? 'Keep' : 'Paid',
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        ),
-                      ],
-                    );
-                    if (box.maxWidth >= 420 &&
-                        MediaQuery.textScalerOf(context).scale(14) <= 18) {
-                      return Row(
-                        children: [
-                          Expanded(child: info),
-                          const SizedBox(width: 12),
-                          buttons,
-                        ],
-                      );
-                    }
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [info, const SizedBox(height: 10), buttons],
-                    );
-                  },
-                ),
-              )
-          else if (preview.isEmpty)
-            Text(
-              'Add a payment to see it in your month summary.',
-              style: TextStyle(fontSize: 14, color: c.muted),
-            )
-          else
-            for (final r in preview)
-              InkWell(
-                onTap: () => onEdit(r.sub),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: c.line)),
-                  ),
-                  child: Row(
-                    children: [
-                      LogoTile.of(r.sub, size: 32),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          r.sub.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: c.ink,
-                          ),
-                        ),
-                      ),
-                      Text(
-                        friendlyDate(r.date, today),
-                        style: TextStyle(fontSize: 13, color: c.muted),
-                      ),
-                      const SizedBox(width: 14),
-                      FitWidth(
-                        child: Text(
-                          currency.priceOf(r.sub),
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: c.ink,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-        ],
-      ),
-    );
-  }
-}
-
-class _YourCardsSection extends StatelessWidget {
-  const _YourCardsSection({
-    required this.cards,
-    required this.currency,
-    this.onOpenCards,
-    this.onAddCard,
-    required this.onAddExpense,
-  });
-
-  final List<CardMonth> cards;
-  final Currency currency;
-  final VoidCallback? onOpenCards;
-  final VoidCallback? onAddCard;
-  final Future<void> Function(PayCard) onAddExpense;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return _EditorialCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Your cards',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.4,
-                    color: c.ink,
-                  ),
-                ),
-              ),
-              if (cards.isNotEmpty && onOpenCards != null)
-                TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                  ),
-                  onPressed: onOpenCards,
-                  child: const Text('See all'),
-                )
-              else if (onAddCard != null)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    side: BorderSide(color: c.line),
-                  ),
-                  onPressed: onAddCard,
-                  child: const Text('Add a card', style: TextStyle(fontSize: 13)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (cards.isEmpty)
-            Text(
-              'Track your monthly card spend alongside your bills. TickPocket '
-              'only keeps the name, look, and weekly totals you enter.',
-              style: TextStyle(fontSize: 14, height: 1.45, color: c.muted),
-            )
-          else
-            LayoutBuilder(
-              builder: (context, box) {
-                final cols = box.maxWidth >= 480 ? 2 : 1;
-                final gap = 12.0;
-                final w = (box.maxWidth - gap * (cols - 1)) / cols;
-                return Wrap(
-                  spacing: gap,
-                  runSpacing: gap,
-                  children: [
-                    for (final cm in cards)
-                      SizedBox(
-                        width: w,
-                        child: _cardTile(context, cm),
-                      ),
-                  ],
-                );
-              },
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _cardTile(BuildContext context, CardMonth cm) {
-    final c = context.colors;
-    final (status, over) = cardStatusOf(cm, currency);
-    return Material(
-      color: c.background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: c.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onOpenCards,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  ArtIcon(
-                    IconArt.card(cm.card),
-                    size: 40,
-                    color: over ? c.red : c.ink,
-                  ),
-                  _StatusBadge(
-                    text: status,
-                    alert: over,
-                    good: cm.hasPlan && !over,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                cm.card.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: c.ink,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      currency.format(cm.amountMinor),
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.8,
-                        color: over ? c.red : c.ink,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 32),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    onPressed: () => unawaited(onAddExpense(cm.card)),
-                    child: const Text(
-                      '+ Expense',
-                      style: TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                '${cm.items.length} '
-                '${cm.items.length == 1 ? 'expense' : 'expenses'} tracked',
-                style: TextStyle(fontSize: 12.5, color: c.muted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MonthPaymentsCard extends StatelessWidget {
-  const _MonthPaymentsCard({
-    required this.title,
-    required this.rows,
-    required this.currency,
-    required this.today,
-    required this.store,
-    required this.onEdit,
-    required this.onAdd,
-    this.trailingAction,
-  });
-
-  final String title;
-  final List<Renewal> rows;
-  final Currency currency;
-  final DateTime today;
-  final AppStore store;
-  final ValueChanged<Subscription> onEdit;
-  final VoidCallback onAdd;
-  final Widget? trailingAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return _EditorialCard(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.3,
-                  color: c.ink,
-                ),
-              ),
-              Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: [
-                  if (trailingAction != null) trailingAction!,
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                    ),
-                    onPressed: onAdd,
-                    child: const Text('+ Add payment'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (rows.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12, top: 4),
-              child: Text(
-                'Nothing due in this month yet.',
-                style: TextStyle(fontSize: 14.5, color: c.muted),
-              ),
-            )
-          else
-            for (final r in rows)
-              () {
-                final cardName = store.findCard(r.sub.cardId)?.name;
-                final subText = [
-                  friendlyDate(r.date, today),
-                  r.sub.cycle.label,
-                  if (store.cards.isNotEmpty) cardName ?? 'Direct debit',
-                ].join(' · ');
-                return RenewalRow(
-                  leading: LogoTile.of(r.sub, size: 40),
-                  title: r.sub.name,
-                  subtitle: subText,
-                  price: currency.priceOf(r.sub),
-                  muted: r.sub.reminders.isEmpty,
-                  onTap: () => onEdit(r.sub),
-                );
-              }(),
-        ],
-      ),
-    );
-  }
-}
-
-class _EmptyHero extends StatelessWidget {
-  const _EmptyHero({
-    required this.onAdd,
-    required this.onAddSeveral,
-    this.onAddCard,
-  });
-
-  final VoidCallback onAdd;
-  final VoidCallback onAddSeveral;
-  final VoidCallback? onAddCard;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return _EditorialCard(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Know your month before it ends.',
-            style: TextStyle(
-              fontSize: 28,
-              height: 1.1,
-              letterSpacing: -1.0,
-              fontWeight: FontWeight.w600,
-              color: c.ink,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Add a bill, subscription, or credit card to track your monthly '
-            'budget without bank logins.',
-            style: TextStyle(fontSize: 15.5, height: 1.5, color: c.muted),
-          ),
-          const SizedBox(height: 22),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 46),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  backgroundColor: c.accent,
-                  foregroundColor: c.onAccent,
-                ),
-                onPressed: onAdd,
-                child: const Text('Add a renewal'),
-              ),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 46),
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  side: BorderSide(color: c.line),
-                ),
-                onPressed: onAddSeveral,
-                child: const Text('Add several at once'),
-              ),
-              if (onAddCard != null)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 46),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    side: BorderSide(color: c.line),
-                  ),
-                  onPressed: onAddCard,
-                  child: const Text('Add a card'),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+    ),
+  );
 }

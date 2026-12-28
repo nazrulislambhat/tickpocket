@@ -23,7 +23,7 @@ def mail(subject=''):
 PRIVACY = f'''
 <div class="brief">
 <p>TickPocket has no ads and no tracking, and your information is never sold.</p>
-<p>On Android you can use it without an account, and then your items stay on your phone. With an account, your items are stored online so they can sync, and you can delete everything at any time.</p>
+<p>You can use it without an account, and then your items stay on your phone or in your browser. With an account, your items are stored online so they can sync, and you can delete everything at any time.</p>
 </div>
 
 <h2 id="who">Who we are</h2>
@@ -31,7 +31,7 @@ PRIVACY = f'''
 
 <h2 id="collect">What we keep</h2>
 <h3>Without an account</h3>
-<p>Your items, cards, settings and any pictures you add are saved on your phone. We don’t receive them. If your phone makes its own backups, for example to your Google account, those may include TickPocket’s data. That backup belongs to you and we can’t see it.</p>
+<p>Your items, cards, settings and any pictures you add are saved on your phone, or in your browser if you use the web app. We don’t receive them. Clearing your browser’s data for app.tickpocket.com erases a list that is only there. If your phone makes its own backups, for example to your Google account, those may include TickPocket’s data. That backup belongs to you and we can’t see it.</p>
 <h3>With an account</h3>
 <ul>
 <li><b>Your account:</b> your email address, and your password in a scrambled form that we can’t read back.</li>
@@ -73,7 +73,7 @@ PRIVACY = f'''
 <p>Some of these companies work outside your country, so your information may be handled there under their own data protection commitments.</p>
 
 <h2 id="cookies">Cookies and browser storage</h2>
-<p>This website sets no cookies and has no analytics. The web app saves your sign-in and a copy of your items in your browser, so it can keep you signed in and open quickly. It uses that for nothing else.</p>
+<p>This website sets no cookies and has no analytics. The web app saves your items in your browser and, if you sign in, your sign-in too, so it can keep you signed in and open quickly. It uses that for nothing else.</p>
 
 <h2 id="keep">How long we keep it</h2>
 <ul>
@@ -116,7 +116,7 @@ TERMS = f'''
 <p>You must be at least 13. If you’re under 18, or under the age of adulthood where you live, use TickPocket only with a parent’s or guardian’s permission.</p>
 
 <h2 id="account">Your account</h2>
-<p>On Android you can use TickPocket without an account. The web app needs one. Please give an email address you can open, keep your password to yourself, and tell us if you think someone else has used your account. You’re responsible for what happens in it unless we caused the problem.</p>
+<p>You can use TickPocket without an account. Your list is then only on that phone or in that browser, and we can’t bring it back if it is lost. If you make an account, please give an email address you can open, keep your password to yourself, and tell us if you think someone else has used your account. You’re responsible for what happens in it unless we caused the problem.</p>
 
 <h2 id="reminders">About reminders</h2>
 <p>Reminders depend on things we don’t control: your phone being on, notifications being allowed, battery settings, the correct time and date, and your phone’s own software. Some phones delay or block notifications. Reminders currently come from the Android app, not the web app.</p>
@@ -193,10 +193,10 @@ DELETE = f'''
 <p>On other devices where you were signed in, sign out or uninstall TickPocket to remove the copy saved there.</p>
 
 <h2 id="some">Delete only some of it</h2>
-<p>You don’t have to delete your account to remove an item or a card. On a phone, open See all, choose the item, then Change the price or date, then More options, and tap the bin. To remove a card, open it, choose Edit card, and tap Delete this card; you can choose whether to keep or delete the expenses on it. On a computer, open the item or card and choose Delete.</p>
+<p>You don’t have to delete your account to remove an item or a card. In the Android app, open See all, choose the item, then Change the price or date, then More options, and tap the bin. To remove a card, open it, choose Edit card, and tap Delete this card; you can choose whether to keep or delete the expenses on it. In the web app, open the payment, choose Edit, then More options, and choose Delete. For a card, open Cards, choose Edit, then Delete this card.</p>
 
 <h2 id="none">If you never made an account</h2>
-<p>Your items and cards are only on your phone. Uninstall TickPocket, or clear its storage in your phone’s settings, to remove them. If your phone makes its own backups, you can delete those in your phone’s backup settings.</p>
+<p>Your items and cards are only on your phone, or in the browser where you added them. Uninstall TickPocket, or clear its storage in your phone’s settings, to remove them. In a browser, clear the site data for app.tickpocket.com. If your phone makes its own backups, you can delete those in your phone’s backup settings.</p>
 '''
 
 SUPPORT = f'''

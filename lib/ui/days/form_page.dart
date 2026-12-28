@@ -3,15 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/billing.dart';
+import '../../core/blocks.dart';
 import '../../core/cards.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/things.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
+import '../blocks/block.dart';
 import '../editor_page.dart';
 import '../icon_art.dart';
-import '../theme.dart';
 import 'icons_page.dart';
 import 'parts.dart';
 
@@ -142,10 +143,12 @@ class _FormPageState extends State<FormPage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final minor = parseMinor(_price.text);
     final next = widget.next;
     return DaysPage(
+      paint: context.hue(
+        paymentHues(widget.store.items)[_old?.id] ?? usualHue(widget.name),
+      ),
       trailing: _old != null
           ? LineButton(
               'More options',
@@ -182,33 +185,10 @@ class _FormPageState extends State<FormPage> {
           onPressed: minor == null ? null : () => unawaited(_save()),
         ),
       ],
-      children: [
+      head: [
         Row(
           children: [
-            Semantics(
-              button: true,
-              label: 'Change the icon',
-              excludeSemantics: true,
-              onTap: _pickIcon,
-              child: Material(
-                color: c.accent,
-                borderRadius: BorderRadius.circular(22),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(22),
-                  onTap: _pickIcon,
-                  child: SizedBox.square(
-                    dimension: 72,
-                    child: Center(
-                      child: ArtIcon(
-                        IconArt.of(_logo, widget.name),
-                        size: 50,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            HeadIcon(IconArt.of(_logo, widget.name), onTap: _pickIcon),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -231,6 +211,8 @@ class _FormPageState extends State<FormPage> {
             ),
           ],
         ),
+      ],
+      children: [
         const FieldLabel('What does it cost?', top: 14),
         PriceField(
           controller: _price,

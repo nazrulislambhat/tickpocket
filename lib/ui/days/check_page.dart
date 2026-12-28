@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/blocks.dart';
 import '../../core/cards.dart';
 import '../../core/dates.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
+import '../blocks/block.dart';
+import '../blocks/panel.dart';
 import '../icon_art.dart';
 import '../theme.dart';
-import '../top_nav.dart' show isWide;
 import 'card_page.dart';
 import 'number_pad.dart';
 import 'parts.dart';
@@ -38,19 +40,7 @@ Future<Object?> openCardCheck(
   return showDialog<Object?>(
     context: context,
     barrierDismissible: false,
-    builder: (context) {
-      final wide = isWide(context);
-      return Dialog(
-        clipBehavior: Clip.antiAlias,
-        insetPadding: wide ? const EdgeInsets.all(24) : EdgeInsets.zero,
-        child: ConstrainedBox(
-          constraints: wide
-              ? const BoxConstraints(maxWidth: 500, maxHeight: 740)
-              : const BoxConstraints(),
-          child: page,
-        ),
-      );
-    },
+    builder: (_) => Panel<Object?>(page: page),
   );
 }
 
@@ -171,9 +161,7 @@ class _CheckPageState extends State<CheckPage> {
       return;
     }
     await navigator.pushReplacement<Object?, Object?>(
-      cut<Object?>(
-        AllCheckedPage(store: widget.store, today: widget.today),
-      ),
+      cut<Object?>(AllCheckedPage(store: widget.store, today: widget.today)),
     );
   }
 
@@ -181,241 +169,246 @@ class _CheckPageState extends State<CheckPage> {
   Widget build(BuildContext context) => _done
       ? AllCheckedPage(store: widget.store, today: widget.today)
       : ListenableBuilder(
-    listenable: widget.store,
-    builder: (context, _) {
-      if (_index >= widget.cardIds.length) {
-        return const DaysPage(children: []);
-      }
-      final plan = widget.store.month(widget.today);
-      final cm = plan.of(widget.cardIds[_index]);
-      if (cm == null) return const DaysPage(children: []);
-      final c = context.colors;
-      final currency = widget.store.currency;
-      final card = cm.card;
-      final earlier = cm.checks
-          .where((x) => x.day.isBefore(widget.today))
-          .lastOrNull;
+          listenable: widget.store,
+          builder: (context, _) {
+            if (_index >= widget.cardIds.length) {
+              return const DaysPage(children: []);
+            }
+            final plan = widget.store.month(widget.today);
+            final cm = plan.of(widget.cardIds[_index]);
+            if (cm == null) return const DaysPage(children: []);
+            if (!context.blocks) return _ask(context, cm);
+            // The whole page takes the card's colour.
+            final paint = context.hue(
+              cardHues(widget.store.cards)[cm.card.id]!,
+            );
+            return Theme(
+              data: filledTheme(context, paint.fill, paint.on),
+              child: Builder(builder: (context) => _ask(context, cm)),
+            );
+          },
+        );
 
-      final String leftLabel;
-      final int leftAmount;
-      final String? note;
-      if (cm.hasPlan) {
-        leftLabel = 'As planned';
-        leftAmount = cm.plannedSoFarMinor;
-        note =
-            'You planned ${currency.format(cm.plannedMinor)} this month. '
-            '${currency.format(cm.plannedSoFarMinor)} of it should be on it '
-            'by now.';
-      } else if (earlier != null) {
-        leftLabel = 'No change';
-        leftAmount = earlier.amountMinor;
-        note = 'Last time it was ${currency.format(earlier.amountMinor)}.';
-      } else {
-        leftLabel = 'Nothing on it';
-        leftAmount = 0;
-        note = null;
-      }
+  Widget _ask(BuildContext context, CardMonth cm) {
+    final c = context.colors;
+    final currency = widget.store.currency;
+    final card = cm.card;
+    final earlier = cm.checks
+        .where((x) => x.day.isBefore(widget.today))
+        .lastOrNull;
 
-      final display = _amount.isEmpty ? '0' : _amount.formatted(currency);
-      final semanticAmount =
-          '${currency.symbol}${_amount.isEmpty ? '0' : display}';
+    final String leftLabel;
+    final int leftAmount;
+    final String? note;
+    if (cm.hasPlan) {
+      leftLabel = 'As planned';
+      leftAmount = cm.plannedSoFarMinor;
+      note =
+          'You planned ${currency.format(cm.plannedMinor)} this month. '
+          '${currency.format(cm.plannedSoFarMinor)} of it should be on it '
+          'by now.';
+    } else if (earlier != null) {
+      leftLabel = 'No change';
+      leftAmount = earlier.amountMinor;
+      note = 'Last time it was ${currency.format(earlier.amountMinor)}.';
+    } else {
+      leftLabel = 'Nothing on it';
+      leftAmount = 0;
+      note = null;
+    }
 
-      final amountBox = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            label: semanticAmount,
-            liveRegion: true,
-            excludeSemantics: true,
-            child: MediaQuery.withNoTextScaling(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      currency.symbol,
-                      style: PriceField.style(c.ink),
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      display,
-                      style: PriceField.style(
-                        _amount.isEmpty ? c.faint : c.ink,
-                      ),
-                    ),
-                    const SizedBox(width: 3),
-                    Opacity(
-                      opacity: _cursorOn ? 1 : 0,
-                      child: Container(
-                        width: 3,
-                        height: 48,
-                        color: c.accent,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Container(height: 3, color: c.ink),
-        ],
-      );
+    final display = _amount.isEmpty ? '0' : _amount.formatted(currency);
+    final semanticAmount =
+        '${currency.symbol}${_amount.isEmpty ? '0' : display}';
 
-      final header = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              ArtIcon(IconArt.card(card), size: 48, color: c.ink),
-              const SizedBox(width: 12),
-              Expanded(
-                child: BigTitle(
-                  'What’s on ${card.name}?',
-                  size: card.name.length > 16 ? 28 : 36,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'The card’s full total, not just this week.',
-            style: TextStyle(fontSize: 16, height: 1.35, color: c.muted),
-          ),
-          const SizedBox(height: 18),
-          amountBox,
-          if (note != null) ...[
-            const SizedBox(height: 14),
-            Text(
-              note,
-              style: TextStyle(fontSize: 15, height: 1.4, color: c.muted),
-            ),
-          ],
-          if (cm.hasPlan && earlier != null)
-            Align(
+    final amountBox = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          label: semanticAmount,
+          liveRegion: true,
+          excludeSemantics: true,
+          child: MediaQuery.withNoTextScaling(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: LineButton(
-                'Last time: ${currency.format(earlier.amountMinor)}',
-                onPressed: () =>
-                    setState(() => _amount.setMinor(earlier.amountMinor)),
-              ),
-            ),
-        ],
-      );
-
-      return PopScope(
-        canPop: _index == 0,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && _index > 0) _back();
-        },
-        child: Focus(
-          focusNode: _focus,
-          autofocus: true,
-          onKeyEvent: (_, event) => NumberPad.handleKey(
-            event,
-            amount: _amount,
-            onChanged: () => setState(() {}),
-            onSubmit: () {
-              final minor = _amount.minor;
-              if (minor != null) unawaited(_save(cm, minor));
-            },
-          ),
-          child: DaysFrame(
-            onBack: _index > 0 ? _back : () => Navigator.pop(context),
-            trailing: widget.cardIds.length > 1
-                ? Text(
-                    '${_index + 1} of ${widget.cardIds.length}',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  )
-                : null,
-            bottom: [
-              ChoiceRow(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  MainButton(
-                    leftLabel,
-                    outline: c.ink,
-                    height: 64,
-                    size: 20,
-                    onPressed: _busy
-                        ? null
-                        : () => unawaited(_save(cm, leftAmount)),
+                  Text(currency.symbol, style: PriceField.style(c.ink)),
+                  const SizedBox(width: 2),
+                  Text(
+                    display,
+                    style: PriceField.style(_amount.isEmpty ? c.faint : c.ink),
                   ),
-                  MainButton(
-                    'Next',
-                    height: 64,
-                    size: 20,
-                    onPressed: _amount.isEmpty || _busy
-                        ? null
-                        : () => unawaited(_save(cm, _amount.minor!)),
+                  const SizedBox(width: 3),
+                  Opacity(
+                    opacity: _cursorOn ? 1 : 0,
+                    child: Container(width: 3, height: 48, color: c.accent),
                   ),
                 ],
               ),
-            ],
-            body: LayoutBuilder(
-              builder: (context, box) {
-                final sideways = box.maxWidth > box.maxHeight * 1.15;
-                if (sideways) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 6, 24, 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(child: header),
-                        ),
-                        const SizedBox(width: 20),
-                        Expanded(
-                          child: SingleChildScrollView(
-                            child: NumberPad(
-                              currency: currency,
-                              amount: _amount,
-                              keyHeight: 48,
-                              onChanged: () => setState(() {}),
-                              onSubmit: () {
-                                final minor = _amount.minor;
-                                if (minor != null) unawaited(_save(cm, minor));
-                              },
-                            ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(height: 3, color: c.ink),
+      ],
+    );
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            ArtIcon(
+              context.blocks ? cardIcon(card) : IconArt.card(card),
+              size: context.blocks ? 72 : 48,
+              color: c.ink,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: BigTitle(
+                'What’s on ${card.name}?',
+                size: card.name.length > 16 ? 28 : 36,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'The card’s full total, not just this week.',
+          style: TextStyle(fontSize: 16, height: 1.35, color: c.muted),
+        ),
+        const SizedBox(height: 18),
+        amountBox,
+        if (note != null) ...[
+          const SizedBox(height: 14),
+          Text(
+            note,
+            style: TextStyle(fontSize: 15, height: 1.4, color: c.muted),
+          ),
+        ],
+        if (cm.hasPlan && earlier != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: LineButton(
+              'Last time: ${currency.format(earlier.amountMinor)}',
+              onPressed: () =>
+                  setState(() => _amount.setMinor(earlier.amountMinor)),
+            ),
+          ),
+      ],
+    );
+
+    return PopScope(
+      canPop: _index == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _index > 0) _back();
+      },
+      child: Focus(
+        focusNode: _focus,
+        autofocus: true,
+        onKeyEvent: (_, event) => NumberPad.handleKey(
+          event,
+          amount: _amount,
+          onChanged: () => setState(() {}),
+          onSubmit: () {
+            final minor = _amount.minor;
+            if (minor != null) unawaited(_save(cm, minor));
+          },
+        ),
+        child: DaysFrame(
+          onBack: _index > 0 ? _back : () => Navigator.pop(context),
+          trailing: widget.cardIds.length > 1
+              ? Text(
+                  '${_index + 1} of ${widget.cardIds.length}',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w500,
+                  ),
+                )
+              : null,
+          bottom: [
+            ChoiceRow(
+              children: [
+                MainButton(
+                  leftLabel,
+                  outline: c.ink,
+                  height: 64,
+                  size: 20,
+                  onPressed: _busy
+                      ? null
+                      : () => unawaited(_save(cm, leftAmount)),
+                ),
+                MainButton(
+                  'Next',
+                  height: 64,
+                  size: 20,
+                  onPressed: _amount.isEmpty || _busy
+                      ? null
+                      : () => unawaited(_save(cm, _amount.minor!)),
+                ),
+              ],
+            ),
+          ],
+          body: LayoutBuilder(
+            builder: (context, box) {
+              final sideways = box.maxWidth > box.maxHeight * 1.15;
+              if (sideways) {
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 6, 24, 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: SingleChildScrollView(child: header)),
+                      const SizedBox(width: 20),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          child: NumberPad(
+                            currency: currency,
+                            amount: _amount,
+                            keyHeight: 48,
+                            onChanged: () => setState(() {}),
+                            onSubmit: () {
+                              final minor = _amount.minor;
+                              if (minor != null) unawaited(_save(cm, minor));
+                            },
                           ),
                         ),
-                      ],
-                    ),
-                  );
-                }
-                final keyHeight = (box.maxHeight * 0.115).clamp(48.0, 58.0);
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      header,
-                      const SizedBox(height: 18),
-                      NumberPad(
-                        currency: currency,
-                        amount: _amount,
-                        keyHeight: keyHeight,
-                        onChanged: () => setState(() {}),
-                        onSubmit: () {
-                          final minor = _amount.minor;
-                          if (minor != null) unawaited(_save(cm, minor));
-                        },
                       ),
                     ],
                   ),
                 );
-              },
-            ),
+              }
+              final keyHeight = (box.maxHeight * 0.115).clamp(48.0, 58.0);
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    const SizedBox(height: 18),
+                    NumberPad(
+                      currency: currency,
+                      amount: _amount,
+                      keyHeight: keyHeight,
+                      onChanged: () => setState(() {}),
+                      onSubmit: () {
+                        final minor = _amount.minor;
+                        if (minor != null) unawaited(_save(cm, minor));
+                      },
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
 /// Red warning shown after saving a card total that exceeds the monthly plan.

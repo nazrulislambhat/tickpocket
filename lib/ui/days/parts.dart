@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 
 import '../../core/billing.dart';
 import '../../core/money.dart';
+import '../blocks/block.dart';
+import '../icon_art.dart';
 import '../theme.dart';
 
 /// The widest a page gets on a small tablet.
@@ -30,11 +32,19 @@ class DaysPage extends StatelessWidget {
   const DaysPage({
     super.key,
     required this.children,
+    this.head = const [],
+    this.paint,
     this.bottom = const [],
     this.trailing,
     this.onBack,
     this.controller,
   });
+
+  /// What the page is about, above [children].
+  final List<Widget> head;
+
+  /// Where pages are made of blocks, the head is one in this colour.
+  final BlockPaint? paint;
 
   final List<Widget> children;
   final List<Widget> bottom;
@@ -43,14 +53,65 @@ class DaysPage extends StatelessWidget {
   final ScrollController? controller;
 
   @override
-  Widget build(BuildContext context) => DaysFrame(
-    trailing: trailing,
-    onBack: onBack,
-    bottom: bottom,
-    body: ListView(
-      controller: controller,
-      padding: const EdgeInsets.fromLTRB(24, 10, 24, 20),
-      children: children,
+  Widget build(BuildContext context) {
+    final paint = context.blocks ? this.paint : null;
+    return DaysFrame(
+      bar: paint == null,
+      trailing: trailing,
+      onBack: onBack,
+      bottom: bottom,
+      body: ListView(
+        controller: controller,
+        padding: paint == null
+            ? const EdgeInsets.fromLTRB(24, 10, 24, 20)
+            : const EdgeInsets.fromLTRB(16, 16, 16, 20),
+        children: paint == null
+            ? [...head, ...children]
+            : [
+                _block(context, paint),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: children,
+                  ),
+                ),
+              ],
+      ),
+    );
+  }
+
+  Widget _block(BuildContext context, BlockPaint paint) => Theme(
+    data: filledTheme(context, paint.fill, paint.on),
+    child: Block(
+      paint: paint,
+      radius: 32,
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Transform.translate(
+            offset: const Offset(-12, 0),
+            child: Row(
+              children: [
+                BackTo(onPressed: onBack),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Transform.translate(
+                      offset: const Offset(20, 0),
+                      child: trailing,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...head,
+        ],
+      ),
     ),
   );
 }
@@ -63,9 +124,13 @@ class DaysFrame extends StatelessWidget {
     this.bottom = const [],
     this.trailing,
     this.onBack,
+    this.bar = true,
   });
 
   final Widget body;
+
+  /// Whether the back button is in a row of its own at the top.
+  final bool bar;
   final List<Widget> bottom;
   final Widget? trailing;
   final VoidCallback? onBack;
@@ -81,21 +146,22 @@ class DaysFrame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 6, 24, 0),
-                  child: Row(
-                    children: [
-                      BackTo(onPressed: onBack),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: trailing,
+                if (bar)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 24, 0),
+                    child: Row(
+                      children: [
+                        BackTo(onPressed: onBack),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: trailing,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
                 Expanded(child: body),
                 if (bottom.isNotEmpty)
                   Padding(
@@ -227,12 +293,12 @@ class PlusButton extends StatelessWidget {
           child: Center(
             child: CustomPaint(
               size: Size.square(size * 0.45),
-              painter: const _LinePainter(
-                [
+              painter: _LinePainter(
+                const [
                   [Offset(12, 4), Offset(12, 20)],
                   [Offset(4, 12), Offset(20, 12)],
                 ],
-                Colors.white,
+                context.colors.onAccent,
                 3,
               ),
             ),
@@ -282,6 +348,48 @@ class FieldLabel extends StatelessWidget {
   );
 }
 
+/// The icon at the top of a page. With [onTap] it can be changed.
+class HeadIcon extends StatelessWidget {
+  const HeadIcon(this.art, {super.key, this.onTap});
+  final IconArt art;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // On a block the icon needs no tile of its own.
+    final bare = context.blocks;
+    final shape = BorderRadius.circular(22);
+    final tile = Material(
+      color: bare ? Colors.transparent : c.accent,
+      borderRadius: shape,
+      child: InkWell(
+        borderRadius: shape,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: 72,
+          child: Center(
+            child: ArtIcon(
+              art,
+              size: bare ? 72 : 50,
+              color: bare ? c.ink : c.onAccent,
+            ),
+          ),
+        ),
+      ),
+    );
+    return onTap == null
+        ? tile
+        : Semantics(
+            button: true,
+            label: 'Change the icon',
+            excludeSemantics: true,
+            onTap: onTap,
+            child: tile,
+          );
+  }
+}
+
 /// The main button on a page.
 class MainButton extends StatelessWidget {
   const MainButton(
@@ -299,7 +407,7 @@ class MainButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
 
-  /// Red unless given.
+  /// Red unless given, or ink where pages are made of blocks.
   final Color? fill, color;
 
   /// Draws only an edge in this colour instead of filling it.
@@ -312,9 +420,11 @@ class MainButton extends StatelessWidget {
     final edge = outline;
     final style = FilledButton.styleFrom(
       backgroundColor: edge == null ? fill ?? c.accent : Colors.transparent,
-      foregroundColor: edge ?? color ?? Colors.white,
-      disabledBackgroundColor: const Color(0xFF5B6066),
-      disabledForegroundColor: Colors.white,
+      foregroundColor: edge ?? color ?? c.onAccent,
+      disabledBackgroundColor: context.blocks
+          ? c.chip
+          : const Color(0xFF5B6066),
+      disabledForegroundColor: context.blocks ? c.muted : Colors.white,
       minimumSize: Size(0, height),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       side: edge == null
@@ -395,10 +505,16 @@ class Choice extends StatelessWidget {
       button: true,
       selected: on,
       child: Material(
-        color: on ? c.ink : Colors.transparent,
+        color: on
+            ? c.ink
+            : context.blocks
+            ? c.chip
+            : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: c.ink, width: 2),
+          side: context.blocks
+              ? BorderSide.none
+              : BorderSide(color: c.ink, width: 2),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
@@ -687,6 +803,5 @@ Future<bool> confirmMoveCard(
     ) ??
     false;
 
-String formatEditablePrice(Currency currency, int minor) => minor == 0
-    ? ''
-    : currency.format(minor).substring(currency.symbol.length);
+String formatEditablePrice(Currency currency, int minor) =>
+    minor == 0 ? '' : currency.format(minor).substring(currency.symbol.length);

@@ -174,13 +174,12 @@ class _SignInPageState extends State<SignInPage> {
                         onPressed: () => setState(() => _byEmail = true),
                         child: const Text('Use my email'),
                       ),
-                      if (!kIsWeb)
-                        LineButton(
-                          'Not now',
-                          onPressed: _busy
-                              ? null
-                              : widget.session.continueAsGuest,
-                        ),
+                      LineButton(
+                        'Not now',
+                        onPressed: _busy
+                            ? null
+                            : widget.session.continueAsGuest,
+                      ),
                       const SizedBox(height: 6),
                       _agree(context),
                     ],
@@ -243,8 +242,8 @@ class _SignInPageState extends State<SignInPage> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Never miss a renewal. Subscriptions, bills, domains and '
-                        'recurring payments, all in one pocket.',
+                        'Your list is then on your phone, your tablet and your '
+                        'computer.',
                         style: TextStyle(fontSize: 15, color: c.muted),
                       ),
                       const SizedBox(height: 28),
@@ -306,7 +305,7 @@ class _SignInPageState extends State<SignInPage> {
                           onPressed: () => setState(() => _byEmail = false),
                           child: const Text('Other ways to sign in'),
                         ),
-                      if (!kIsWeb && !phone) ...[
+                      if (!phone) ...[
                         const Divider(height: 32),
                         TextButton(
                           onPressed: _busy
@@ -315,7 +314,8 @@ class _SignInPageState extends State<SignInPage> {
                           child: const Text('Use without an account'),
                         ),
                         Text(
-                          'Everything stays on this phone. You can sign in later '
+                          'Everything stays ${kIsWeb ? 'in' : 'on'} $thisDevice. '
+                          'You can sign in later '
                           'and bring it with you.',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 13, color: c.muted),

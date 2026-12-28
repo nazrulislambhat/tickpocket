@@ -228,7 +228,7 @@ class _Tile extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Center(
-            child: ArtIcon(art, size: 46, color: on ? Colors.white : c.ink),
+            child: ArtIcon(art, size: 46, color: on ? c.onAccent : c.ink),
           ),
         ),
       ),

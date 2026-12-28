@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/billing.dart';
+import '../../core/blocks.dart';
 import '../../core/cards.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
+import '../blocks/block.dart';
 import '../editor_page.dart';
 import '../icon_art.dart';
 import '../theme.dart';
@@ -210,6 +212,7 @@ class _CardExpensePageState extends State<CardExpensePage> {
           if (x.id != card.id) x,
       ];
       return DaysPage(
+        paint: context.hue(paymentHues(widget.store.items)[s.id]!),
         trailing: LineButton(
           'More options',
           onPressed: () => unawaited(
@@ -228,22 +231,15 @@ class _CardExpensePageState extends State<CardExpensePage> {
         bottom: [
           MainButton(
             minor == null ? 'Check the price' : 'Save',
-            onPressed: minor == null || _busy ? null : () => unawaited(_save(s)),
+            onPressed: minor == null || _busy
+                ? null
+                : () => unawaited(_save(s)),
           ),
         ],
-        children: [
+        head: [
           Row(
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: c.accent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                alignment: Alignment.center,
-                child: ArtIcon(IconArt.item(s), size: 42, color: Colors.white),
-              ),
+              HeadIcon(IconArt.item(s)),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -251,15 +247,22 @@ class _CardExpensePageState extends State<CardExpensePage> {
                   children: [
                     BigTitle(s.name, size: s.name.length > 18 ? 28 : 38),
                     const SizedBox(height: 4),
-                    Text(
-                      'Paid with ${card.name}',
-                      style: TextStyle(fontSize: 16, color: c.muted),
+                    Builder(
+                      builder: (context) => Text(
+                        'Paid with ${card.name}',
+                        style: TextStyle(
+                          fontSize: 16,
+                          color: context.colors.muted,
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
+        ],
+        children: [
           const FieldLabel('Price', top: 18),
           PriceField(
             controller: _price,
@@ -280,7 +283,9 @@ class _CardExpensePageState extends State<CardExpensePage> {
             ],
           ),
           FieldLabel(
-            _cycle == BillingCycle.once ? 'Due on' : 'When is the next payment?',
+            _cycle == BillingCycle.once
+                ? 'Due on'
+                : 'When is the next payment?',
           ),
           PickerBox(
             text: fullDate(_date),

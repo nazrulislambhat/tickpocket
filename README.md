@@ -78,7 +78,8 @@ branch.
   card numbers, expiry dates or bank logins. Every Sunday the app asks for each
   card's total, compares it with what you planned, and shows everything due this
   month.
-- **On computers:** a wall calendar, a table and a Cards view.
+- **On computers:** the month as blocks of colour, a Cards view and a table of
+  everything. The web app on a phone uses the same blocks.
 - **Anything with a date:** one-time, weekly, monthly, every 3 months or yearly.
 - **Reminders:** as many as you like per item, from a week before to the exact
   time, or any custom number of minutes, hours, days or weeks. With cards,
@@ -147,8 +148,9 @@ starts keeping or sending anything new.
 - `lib/core/curl.dart`: page-curl geometry
 - `lib/core/brands.dart`, `lib/core/logo_fit.dart`: logo matching and fitting
 - `lib/ui/`: screens, including `lib/ui/card_art.dart` for card mockups,
-  `lib/ui/cards_page.dart` for computers and `lib/ui/days/` for phones (items,
-  cards, Sunday check and this month)
+  `lib/ui/home_page.dart`, `lib/ui/cards_page.dart` and `lib/ui/blocks/` for
+  computers and the web, and `lib/ui/days/` for the Android app on phones and
+  the pages both share
 - `lib/data/store.dart`: offline-first storage and sync
 - `lib/services/reminders.dart`: Android notifications
 - `lib/auth/`: sign in, sign up, reset, sign out, delete account

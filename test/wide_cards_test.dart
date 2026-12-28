@@ -12,7 +12,6 @@ import 'package:tickpocket/data/store.dart';
 import 'package:tickpocket/services/reminders.dart';
 import 'package:tickpocket/ui/cards_page.dart';
 import 'package:tickpocket/ui/days/check_page.dart';
-import 'package:tickpocket/ui/flip_calendar.dart';
 import 'package:tickpocket/ui/home_page.dart';
 import 'package:tickpocket/ui/shell.dart';
 import 'package:tickpocket/ui/theme.dart';
@@ -88,7 +87,6 @@ void main() {
           session: AppSession(store),
           reminders: Reminders(prefs),
           today: today ?? sunday,
-          offerSeveral: false,
         ),
       ),
     );
@@ -103,16 +101,15 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('Cards tab hidden without cards, Add a card available in + menu', (
-    t,
-  ) async {
-    final store = await open(t, today: wednesday);
-    expect(find.text('Cards'), findsNothing);
-    expect(find.text('Overview'), findsOneWidget);
-    expect(find.byType(FlipCalendar), findsNothing);
-
-    await t.tap(find.byTooltip('Add menu'));
-    await t.pumpAndSettle();
+  testWidgets('the first card, and the first expense on it', (t) async {
+    final store = await open(t, today: wednesday, items: [
+      item('Rent', DateTime.utc(2026, 3, 24)),
+    ]);
+    await tap(t, 'Cards');
+    expect(
+      find.text('Do you pay any of these by credit card?'),
+      findsOneWidget,
+    );
     await tap(t, 'Add a card');
     await t.enterText(find.byType(TextField).first, 'Blue card');
     await t.pumpAndSettle();
@@ -142,7 +139,7 @@ void main() {
     Size(1440, 900),
     Size(1920, 1080),
   ]) {
-    testWidgets('strip, Dashboard/List toggle, keyboard check, and Cards tab at '
+    testWidgets('the Sunday check by keyboard, and the Cards tab at '
         '${size.width.round()}x${size.height.round()}', (t) async {
       final blue = PayCard(id: 'blue', name: 'Blue card', addedOn: lastMonth);
       final green = PayCard(id: 'green', name: 'Green card', addedOn: lastMonth);
@@ -158,18 +155,8 @@ void main() {
         checks: [CardCheck(cardId: blue.id, day: DateTime.utc(2026, 3, 8), amountMinor: 250000)],
       );
 
-      // Editorial dashboard appears (no FlipCalendar), with Dashboard & List toggle.
-      expect(find.byType(FlipCalendar), findsNothing);
       expect(find.byType(HomePage), findsOneWidget);
-      expect(find.text('Dashboard'), findsOneWidget);
-      expect(find.text('List'), findsOneWidget);
       expect(find.text('2 cards to check this week'), findsOneWidget);
-
-      await tap(t, 'List');
-      expect(store.homeView, HomeView.list);
-      expect(find.text('Payments in March'), findsOneWidget);
-      await tap(t, 'Dashboard');
-      expect(store.homeView, HomeView.dashboard);
 
       await tap(t, 'Start');
       expect(find.byType(CheckPage), findsOneWidget);
@@ -191,8 +178,7 @@ void main() {
       expect(find.text('due in March'), findsOneWidget);
       await tap(t, 'See all');
       expect(find.byType(CardsPage), findsOneWidget);
-      expect(find.text('Everything else'), findsOneWidget);
-      expect(find.text('Your totals'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('on 2 cards in March')), findsOne);
 
       // Switch selected card and verify right pane updates.
       await tap(t, 'Green card');
@@ -268,8 +254,8 @@ void main() {
     await tap(t, 'Save');
     expect(store.findCard(blue.id)!.name, 'Navy card');
 
-    await tap(t, 'Delete');
-    await tap(t, 'Delete');
+    await tap(t, 'Edit');
+    await tap(t, 'Delete this card');
     expect(store.cards, isEmpty);
     await tap(t, 'Undo');
     expect(store.cards.single.name, 'Navy card');

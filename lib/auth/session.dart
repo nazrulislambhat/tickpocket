@@ -55,12 +55,9 @@ class AppSession extends ChangeNotifier {
         await _store.open(id, SupabaseRemote(Supabase.instance.client));
       }
       _set(Stage.ready);
-    } else if (kIsWeb) {
-      // Browsers clear what a website saves, so the web needs an account.
-      _opened = null;
-      _set(Stage.signedOut);
     } else if (stage != Stage.signedOut) {
-      // No account needed: the app opens straight to the calendar.
+      // No account needed. On the web, the first page says that the list is
+      // only in this browser.
       await _openGuest();
     }
   }
@@ -78,8 +75,8 @@ class AppSession extends ChangeNotifier {
 
   Future<void> continueAsGuest() => _openGuest();
 
-  /// From guest mode back to the sign-in screen. Guest items stay on the phone
-  /// and move into the account after signing in.
+  /// From guest mode back to the sign-in screen. Guest items stay on the
+  /// device and move into the account after signing in.
   Future<void> goToSignIn() async => _set(Stage.signedOut);
 
   Future<void> signIn(String email, String password) async {
