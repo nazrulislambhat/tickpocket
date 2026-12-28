@@ -22,6 +22,23 @@ void main() {
   final sunday = DateTime.utc(2026, 3, 15);
   final lastMonth = DateTime.utc(2026, 2, 1);
 
+  setUpAll(() async {
+    Things.instance = Things.parse(
+      File('assets/icons/things.json').readAsStringSync(),
+    );
+    for (final (family, file) in [
+      ('Instrument Sans', 'InstrumentSans'),
+      ('Rupee', 'Rupee'),
+    ]) {
+      final loader = FontLoader(family);
+      for (final weight in [400, 500, 600, 700]) {
+        final bytes = File('assets/fonts/$file-$weight.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    }
+  });
+
   Subscription sub(
     String name,
     DateTime anchor, {
@@ -199,20 +216,6 @@ void main() {
   });
 
   testWidgets('tapping Start on a card notification opens CheckPage', (t) async {
-    Things.instance = Things.parse(
-      File('assets/icons/things.json').readAsStringSync(),
-    );
-    for (final (family, file) in [
-      ('Instrument Sans', 'InstrumentSans'),
-      ('Rupee', 'Rupee'),
-    ]) {
-      final loader = FontLoader(family);
-      for (final weight in [400, 500, 600, 700]) {
-        final bytes = File('assets/fonts/$file-$weight.ttf').readAsBytesSync();
-        loader.addFont(Future.value(ByteData.sublistView(bytes)));
-      }
-      await loader.load();
-    }
     t.view
       ..devicePixelRatio = 1
       ..physicalSize = const Size(390, 844);
