@@ -103,6 +103,8 @@ class Subscription {
     this.decision = Decision.none,
     this.decidedOn,
     this.askOn,
+    this.cardId,
+    this.cardKnown = true,
     this.editedAt,
   });
 
@@ -132,6 +134,13 @@ class Subscription {
   final Decision decision;
   final DateTime? decidedOn;
   final DateTime? askOn;
+
+  /// The card it is paid with. Null means not a card.
+  final String? cardId;
+
+  /// False for an item saved by a version without cards. Its card is then left
+  /// alone in the account, instead of being cleared.
+  final bool cardKnown;
 
   bool get cancelled => decision == Decision.cancelled;
 
@@ -241,6 +250,9 @@ class Subscription {
   Subscription withLogo(String newLogo) =>
       Subscription.fromJson({...toJson(), 'logo': newLogo});
 
+  Subscription onCard(String? card) =>
+      Subscription.fromJson({...toJson(), 'card_id': card});
+
   Subscription editedOn(DateTime when) => Subscription.fromJson({
     ...toJson(),
     'edited_at': when.toUtc().toIso8601String(),
@@ -262,6 +274,7 @@ class Subscription {
     'decision': decision.name,
     'decided_on': decidedOn == null ? null : isoDate(decidedOn!),
     'ask_on': askOn == null ? null : isoDate(askOn!),
+    if (cardKnown) 'card_id': cardId,
     if (editedAt case final at?) 'edited_at': at.toIso8601String(),
   };
 
@@ -282,6 +295,8 @@ class Subscription {
     decision: Decision.parse(j['decision'] as String?),
     decidedOn: _date(j['decided_on']),
     askOn: _date(j['ask_on']),
+    cardId: j['card_id'] as String?,
+    cardKnown: j.containsKey('card_id'),
     editedAt: DateTime.tryParse(j['edited_at'] as String? ?? '')?.toUtc(),
   );
 }

@@ -218,6 +218,7 @@ class _EditorPageState extends State<EditorPage> {
       decision: same ? _s!.decision : Decision.none,
       decidedOn: same ? _s!.decidedOn : null,
       askOn: same ? _s!.askOn : null,
+      cardId: _s?.cardId,
     );
     // Ask only now, when the reason is obvious.
     if (s.reminders.isNotEmpty) await widget.reminders.askIfNeeded();
