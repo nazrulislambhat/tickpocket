@@ -95,9 +95,11 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     widget.store.addListener(_onStore);
     widget.reminders.opened.addListener(_onOpened);
     widget.reminders.cardsOpened.addListener(_onCardsOpened);
+    widget.reminders.summaryOpened.addListener(_onSummaryOpened);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onOpened();
       _onCardsOpened();
+      _onSummaryOpened();
     });
   }
 
@@ -117,8 +119,10 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     if (old.reminders != widget.reminders) {
       old.reminders.opened.removeListener(_onOpened);
       old.reminders.cardsOpened.removeListener(_onCardsOpened);
+      old.reminders.summaryOpened.removeListener(_onSummaryOpened);
       widget.reminders.opened.addListener(_onOpened);
       widget.reminders.cardsOpened.addListener(_onCardsOpened);
+      widget.reminders.summaryOpened.addListener(_onSummaryOpened);
     }
     // The app was left open past midnight.
     if (old.today != widget.today) _onStore();
@@ -129,6 +133,7 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     widget.store.removeListener(_onStore);
     widget.reminders.opened.removeListener(_onOpened);
     widget.reminders.cardsOpened.removeListener(_onCardsOpened);
+    widget.reminders.summaryOpened.removeListener(_onSummaryOpened);
     _icon.dispose();
     _lines.dispose();
     _sheet.dispose();
@@ -165,6 +170,25 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     if (widget.store.month(widget.today).toCheck.isNotEmpty) {
       unawaited(_startCheck());
     }
+  }
+
+  void _onSummaryOpened() {
+    final day = widget.reminders.summaryOpened.value;
+    if (!mounted || day == null) return;
+    widget.reminders.summaryOpened.value = null;
+    final navigator = Navigator.of(context);
+    navigator.popUntil((r) => r.isFirst);
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => MonthPage(
+            store: widget.store,
+            reminders: widget.reminders,
+            today: day,
+          ),
+        ),
+      ),
+    );
   }
 
   Standing? _pick(Board b) {

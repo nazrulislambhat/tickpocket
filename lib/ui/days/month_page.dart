@@ -155,6 +155,18 @@ class MonthPage extends StatelessWidget {
               ],
             ),
           ),
+          if (cards.isNotEmpty && loose.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Bills ${currency.format(plan.looseMinor)} (${plan.loose.length}) · '
+              'Cards ${currency.format(plan.cardsMinor)} (${cards.length})',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: c.ink,
+              ),
+            ),
+          ],
           if (note.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(

@@ -33,6 +33,8 @@ class ReminderStyle {
     this.hidePrices = false,
     this.usualMinute = 540,
     this.sundayMinute = 660,
+    this.monthEndOn = true,
+    this.monthEndMinute = 1080,
   });
 
   factory ReminderStyle.read(SharedPreferences p) => ReminderStyle(
@@ -44,6 +46,8 @@ class ReminderStyle {
     hidePrices: p.getBool('reminder_hide_prices') ?? false,
     usualMinute: p.getInt('reminder_minute') ?? 540,
     sundayMinute: p.getInt('sunday_minute') ?? 660,
+    monthEndOn: p.getBool('month_end_on') ?? true,
+    monthEndMinute: p.getInt('month_end_minute') ?? 1080,
   );
 
   /// Off stops every reminder without touching the items.
@@ -61,6 +65,12 @@ class ReminderStyle {
   /// The time of day Sunday card checks ask, in minutes after midnight.
   final int sundayMinute;
 
+  /// Whether to send a bill and expense summary on the last working day.
+  final bool monthEndOn;
+
+  /// Time of day for the last-working-day summary, in minutes after midnight.
+  final int monthEndMinute;
+
   Future<void> write(SharedPreferences p) async {
     await p.setBool('reminders_on', on);
     await p.setString('reminder_tone', tone.name);
@@ -69,6 +79,8 @@ class ReminderStyle {
     await p.setBool('reminder_hide_prices', hidePrices);
     await p.setInt('reminder_minute', usualMinute);
     await p.setInt('sunday_minute', sundayMinute);
+    await p.setBool('month_end_on', monthEndOn);
+    await p.setInt('month_end_minute', monthEndMinute);
   }
 
   ReminderStyle copyWith({
@@ -79,6 +91,8 @@ class ReminderStyle {
     bool? hidePrices,
     int? usualMinute,
     int? sundayMinute,
+    bool? monthEndOn,
+    int? monthEndMinute,
   }) => ReminderStyle(
     on: on ?? this.on,
     tone: tone ?? this.tone,
@@ -87,6 +101,8 @@ class ReminderStyle {
     hidePrices: hidePrices ?? this.hidePrices,
     usualMinute: usualMinute ?? this.usualMinute,
     sundayMinute: sundayMinute ?? this.sundayMinute,
+    monthEndOn: monthEndOn ?? this.monthEndOn,
+    monthEndMinute: monthEndMinute ?? this.monthEndMinute,
   );
 
   /// Android fixes a channel's sound and vibration when it is made, so each
