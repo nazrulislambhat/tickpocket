@@ -161,7 +161,7 @@ starts keeping or sending anything new.
   app.tickpocket.com.
 - `site/`: the website, as Vercel serves it. `site-src/home.py` writes the
   homepage and `site-src/pages.py` the policy and help pages. Run both, in that
-  order, after a change to either or to `style.css` or `app.js`.
+  order, after a change to either or to `style.css` or `home.css`.
 - The project URL and publishable key are in `lib/core/config.dart`. Both are
   public by design. Never commit the secret or service-role key.
 - The database lives in `supabase/migrations/`.

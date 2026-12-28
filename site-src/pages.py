@@ -247,7 +247,7 @@ def page(slug, title, about, body, dated=True):
 <meta property="og:type" content="website">
 <meta property="og:title" content="{title} - TickPocket">
 <meta property="og:description" content="{about}">
-<meta property="og:image" content="https://tickpocket.com/img/link-preview-2.jpg">
+<meta property="og:image" content="https://tickpocket.com/img/link-preview-3.jpg">
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -284,4 +284,4 @@ page('delete-account', 'Delete your account', 'How to delete your TickPocket acc
 page('support', 'Support', 'Help with TickPocket reminders, syncing and accounts.', SUPPORT, dated=False)
 
 home = SITE / 'index.html'
-home.write_text(re.sub(r'/(style\.css|home\.css|app\.js)(\?v=\w+)?(?=")', lambda m: stamped(m[1]), home.read_text()))
+home.write_text(re.sub(r'/(style\.css|home\.css)(\?v=\w+)?(?=")', lambda m: stamped(m[1]), home.read_text()))
