@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/billing.dart';
 import '../../core/cards.dart';
 import '../../core/dates.dart';
+import '../../core/money.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
 import '../icon_art.dart';
@@ -15,6 +16,80 @@ import 'one_page.dart';
 import 'parts.dart';
 import 'pick_page.dart';
 import 'words.dart';
+
+String monthHeadlineNote(MonthPlan plan, Currency currency, DateTime today) {
+  final parts = <String>[];
+  if (plan.cards.any((c) => c.hasPlan)) {
+    final diff = plan.differenceMinor;
+    if (diff > 0) {
+      parts.add('${currency.format(diff)} more than planned.');
+    } else if (diff < 0) {
+      parts.add('${currency.format(-diff)} less than planned.');
+    } else {
+      parts.add('Just as planned.');
+    }
+  }
+  if (plan.cards.isNotEmpty) {
+    DateTime? latest;
+    for (final c in plan.cards) {
+      final d = c.last?.day;
+      if (d != null && (latest == null || d.isAfter(latest))) latest = d;
+    }
+    if (latest == null) {
+      parts.add('Cards not checked yet.');
+    } else if (latest == today) {
+      parts.add('Cards checked today.');
+    } else {
+      parts.add('Cards checked ${dayPhrase(latest, today)}.');
+    }
+  }
+  return parts.join(' ');
+}
+
+(String, bool) cardStatusOf(CardMonth cm, Currency currency) {
+  if (cm.hasPlan) {
+    if (cm.overMinor > 0) {
+      return ('${currency.format(cm.overMinor)} over plan', true);
+    }
+    if (cm.differenceMinor < 0) {
+      return ('${currency.format(-cm.differenceMinor)} under plan', false);
+    }
+    return ('As planned', false);
+  }
+  if (cm.last != null && cm.amountMinor == 0) {
+    return ('Nothing on it', false);
+  }
+  return ('No plan', false);
+}
+
+List<CardMonth> sortedCardsOf(MonthPlan plan) => [...plan.cards]
+  ..sort((a, b) {
+    final byAmount = b.amountMinor.compareTo(a.amountMinor);
+    return byAmount != 0
+        ? byAmount
+        : a.card.name.toLowerCase().compareTo(b.card.name.toLowerCase());
+  });
+
+List<({Subscription sub, int count, int total})> groupedLooseOf(
+  MonthPlan plan,
+) {
+  final grouped = <String, ({Subscription sub, int count, int total})>{};
+  for (final r in plan.loose) {
+    final prev = grouped[r.sub.id];
+    grouped[r.sub.id] = (
+      sub: r.sub,
+      count: (prev?.count ?? 0) + 1,
+      total: (prev?.total ?? 0) + r.sub.amountMinor,
+    );
+  }
+  return grouped.values.toList()
+    ..sort((a, b) {
+      final byAmount = b.total.compareTo(a.total);
+      return byAmount != 0
+          ? byAmount
+          : a.sub.name.toLowerCase().compareTo(b.sub.name.toLowerCase());
+    });
+}
 
 /// Everything due this month: all cards (from totals + remaining plan) and all
 /// loose items.
@@ -34,53 +109,6 @@ class MonthPage extends StatelessWidget {
     Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page)),
   );
 
-  String _headlineNote(MonthPlan plan) {
-    final currency = store.currency;
-    final parts = <String>[];
-    if (plan.cards.any((c) => c.hasPlan)) {
-      final diff = plan.differenceMinor;
-      if (diff > 0) {
-        parts.add('${currency.format(diff)} more than planned.');
-      } else if (diff < 0) {
-        parts.add('${currency.format(-diff)} less than planned.');
-      } else {
-        parts.add('Just as planned.');
-      }
-    }
-    if (plan.cards.isNotEmpty) {
-      DateTime? latest;
-      for (final c in plan.cards) {
-        final d = c.last?.day;
-        if (d != null && (latest == null || d.isAfter(latest))) latest = d;
-      }
-      if (latest == null) {
-        parts.add('Cards not checked yet.');
-      } else if (latest == today) {
-        parts.add('Cards checked today.');
-      } else {
-        parts.add('Cards checked ${dayPhrase(latest, today)}.');
-      }
-    }
-    return parts.join(' ');
-  }
-
-  (String, bool) _cardStatus(CardMonth cm) {
-    final currency = store.currency;
-    if (cm.hasPlan) {
-      if (cm.overMinor > 0) {
-        return ('${currency.format(cm.overMinor)} over plan', true);
-      }
-      if (cm.differenceMinor < 0) {
-        return ('${currency.format(-cm.differenceMinor)} under plan', false);
-      }
-      return ('As planned', false);
-    }
-    if (cm.last != null && cm.amountMinor == 0) {
-      return ('Nothing on it', false);
-    }
-    return ('No plan', false);
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: store,
@@ -89,31 +117,9 @@ class MonthPage extends StatelessWidget {
       final currency = store.currency;
       final plan = store.month(today);
       final month = monthName(today.month);
-      final cards = [...plan.cards]
-        ..sort((a, b) {
-          final byAmount = b.amountMinor.compareTo(a.amountMinor);
-          return byAmount != 0
-              ? byAmount
-              : a.card.name.toLowerCase().compareTo(b.card.name.toLowerCase());
-        });
-
-      final grouped = <String, ({Subscription sub, int count, int total})>{};
-      for (final r in plan.loose) {
-        final prev = grouped[r.sub.id];
-        grouped[r.sub.id] = (
-          sub: r.sub,
-          count: (prev?.count ?? 0) + 1,
-          total: (prev?.total ?? 0) + r.sub.amountMinor,
-        );
-      }
-      final loose = grouped.values.toList()
-        ..sort((a, b) {
-          final byAmount = b.total.compareTo(a.total);
-          return byAmount != 0
-              ? byAmount
-              : a.sub.name.toLowerCase().compareTo(b.sub.name.toLowerCase());
-        });
-      final note = _headlineNote(plan);
+      final cards = sortedCardsOf(plan);
+      final loose = groupedLooseOf(plan);
+      final note = monthHeadlineNote(plan, currency, today);
 
       return DaysPage(
         trailing: PlusButton(
@@ -163,7 +169,7 @@ class MonthPage extends StatelessWidget {
             ),
             for (final cm in cards)
               () {
-                final (status, over) = _cardStatus(cm);
+                final (status, over) = cardStatusOf(cm, currency);
                 return _MonthRow(
                   icon: ArtIcon(
                     IconArt.card(cm.card),

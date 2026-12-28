@@ -16,6 +16,7 @@ import 'package:tickpocket/core/cards.dart';
 import 'package:tickpocket/data/store.dart';
 import 'package:tickpocket/services/logos.dart';
 import 'package:tickpocket/services/reminders.dart';
+import 'package:tickpocket/ui/cards_page.dart';
 import 'package:tickpocket/ui/days/card_add_expense_page.dart';
 import 'package:tickpocket/ui/days/card_delete_page.dart';
 import 'package:tickpocket/ui/days/card_expense_page.dart';
@@ -447,6 +448,76 @@ void main() {
         dark: dark,
       );
       await _save(t, 'card_chart$end');
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('wide cards phase 6, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final sunday = DateTime.utc(2026, 12, 20);
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      final green = PayCard(
+        id: AppStore.newId(),
+        name: 'Green card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id});
+      await s.saveCard(green, items: {s.items[5].id});
+      await s.check(blue.id, DateTime.utc(2026, 12, 6), 149900);
+      await s.check(blue.id, DateTime.utc(2026, 12, 13), 260000);
+
+      Future<void> showWide(Widget page) async {
+        t.view
+          ..physicalSize = const Size(1440, 900)
+          ..devicePixelRatio = 1
+          ..padding = FakeViewPadding.zero
+          ..viewPadding = FakeViewPadding.zero;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(
+          RepaintBoundary(
+            key: _shot,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: buildTheme(
+                dark ? Brightness.dark : Brightness.light,
+                phone: false,
+              ),
+              home: page,
+            ),
+          ),
+        );
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(seconds: 1)),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await showWide(
+        AppShell(
+          store: s,
+          session: AppSession(s),
+          reminders: Reminders(),
+          today: sunday,
+        ),
+      );
+      await _save(t, 'desktop_calendar_strip$end');
+
+      await showWide(
+        Scaffold(
+          body: CardsPage(
+            store: s,
+            reminders: Reminders(),
+            today: sunday,
+            onAddCard: () {},
+          ),
+        ),
+      );
+      await _save(t, 'desktop_cards$end');
     });
   }
 }

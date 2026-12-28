@@ -18,6 +18,19 @@ import 'check_page.dart';
 import 'parts.dart';
 import 'words.dart';
 
+String cardPlanStatus(CardMonth cm, Currency currency) {
+  final diff = cm.differenceMinor;
+  return !cm.hasPlan
+      ? 'No plan this month yet.'
+      : cm.last == null
+      ? 'Planned ${currency.format(cm.plannedMinor)} this month.'
+      : diff > 0
+      ? '${currency.format(diff)} over the ${currency.format(cm.plannedMinor)} you planned.'
+      : diff < 0
+      ? '${currency.format(-diff)} under the ${currency.format(cm.plannedMinor)} you planned.'
+      : 'Just as planned (${currency.format(cm.plannedMinor)}).';
+}
+
 /// One card: what is on it, what was planned, its totals this month, and its
 /// expenses.
 class CardPage extends StatelessWidget {
@@ -98,16 +111,7 @@ class CardPage extends StatelessWidget {
           if (!byId.containsKey(s.id)) s,
       ];
       final ordered = [...due, ...later];
-      final diff = cm.differenceMinor;
-      final status = !cm.hasPlan
-          ? 'No plan this month yet.'
-          : cm.last == null
-          ? 'Planned ${currency.format(cm.plannedMinor)} this month.'
-          : diff > 0
-          ? '${currency.format(diff)} over the ${currency.format(cm.plannedMinor)} you planned.'
-          : diff < 0
-          ? '${currency.format(-diff)} under the ${currency.format(cm.plannedMinor)} you planned.'
-          : 'Just as planned (${currency.format(cm.plannedMinor)}).';
+      final status = cardPlanStatus(cm, currency);
 
       return DaysPage(
         trailing: LineButton(
@@ -181,7 +185,7 @@ class CardPage extends StatelessWidget {
           ],
           if (cm.checks.isNotEmpty) ...[
             const FieldLabel('Your totals'),
-            _TotalsChart(
+            CardTotalsChart(
               checks: cm.checks,
               plannedMinor: cm.plannedMinor,
               overNewest: cm.overMinor > 0 && cm.hasPlan,
@@ -247,8 +251,9 @@ class CardPage extends StatelessWidget {
   );
 }
 
-class _TotalsChart extends StatelessWidget {
-  const _TotalsChart({
+class CardTotalsChart extends StatelessWidget {
+  const CardTotalsChart({
+    super.key,
     required this.checks,
     required this.plannedMinor,
     required this.overNewest,

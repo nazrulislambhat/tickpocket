@@ -9,12 +9,49 @@ import '../../data/store.dart';
 import '../../services/reminders.dart';
 import '../icon_art.dart';
 import '../theme.dart';
+import '../top_nav.dart' show isWide;
 import 'card_page.dart';
 import 'number_pad.dart';
 import 'parts.dart';
 
 const _red = Color(0xFFC5161D);
 const _ink = Color(0xFF17181C);
+
+/// Opens the card check in a floating panel on wide windows and full-screen on
+/// narrow ones, preserving check state across resizes.
+Future<Object?> openCardCheck(
+  BuildContext context, {
+  required AppStore store,
+  required Reminders reminders,
+  required DateTime today,
+  required List<String> cardIds,
+  bool singleCard = false,
+}) {
+  final page = CheckPage(
+    store: store,
+    reminders: reminders,
+    today: today,
+    cardIds: cardIds,
+    singleCard: singleCard,
+  );
+  return showDialog<Object?>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) {
+      final wide = isWide(context);
+      return Dialog(
+        clipBehavior: Clip.antiAlias,
+        insetPadding: wide ? const EdgeInsets.all(24) : EdgeInsets.zero,
+        child: ConstrainedBox(
+          constraints: wide
+              ? const BoxConstraints(maxWidth: 500, maxHeight: 740)
+              : const BoxConstraints(),
+          child: page,
+        ),
+      );
+    },
+  );
+}
 
 /// Steps through [cardIds], saving each card's full total for [today].
 class CheckPage extends StatefulWidget {

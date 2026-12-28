@@ -32,12 +32,14 @@ Future<void> openAddSeveral(
   required Reminders reminders,
   required DateTime today,
   bool offered = false,
+  VoidCallback? onAddCard,
 }) {
   final page = AddSeveral(
     store: store,
     reminders: reminders,
     today: today,
     offered: offered,
+    onAddCard: onAddCard,
   );
   // Closed only by its own buttons, so a stray tap can't lose what was typed.
   if (isWide(context)) {
@@ -90,6 +92,7 @@ class AddSeveral extends StatefulWidget {
     required this.reminders,
     required this.today,
     this.offered = false,
+    this.onAddCard,
   });
 
   /// The app opened this by itself, rather than being asked to.
@@ -98,6 +101,7 @@ class AddSeveral extends StatefulWidget {
   final AppStore store;
   final Reminders reminders;
   final DateTime today;
+  final VoidCallback? onAddCard;
 
   @override
   State<AddSeveral> createState() => _AddSeveralState();
@@ -259,6 +263,14 @@ class _AddSeveralState extends State<AddSeveral> {
             )
           : null,
       actions: [
+        if (!_details && !widget.offered && widget.onAddCard != null)
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              widget.onAddCard!();
+            },
+            child: const Text('Add a card'),
+          ),
         if (!_details)
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -324,6 +336,16 @@ class _AddSeveralState extends State<AddSeveral> {
                           ),
                         ),
                       ),
+                      if (!widget.offered && widget.onAddCard != null)
+                        TextButton(
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  Navigator.pop(context);
+                                  widget.onAddCard!();
+                                },
+                          child: const Text('Add a card'),
+                        ),
                       TextButton(
                         onPressed: _busy ? null : _close,
                         child: Text(_closeLabel),
