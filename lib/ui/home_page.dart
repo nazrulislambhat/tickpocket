@@ -502,23 +502,26 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 6,
                     children: [
-                      RollingText(
-                        currency.format(plan.dueMinor),
-                        style: TextStyle(
-                          fontSize: 36,
-                          height: 1.05,
-                          letterSpacing: -1.6,
-                          fontWeight: FontWeight.w600,
-                          color: c.ink,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: RollingText(
+                          currency.format(plan.dueMinor),
+                          style: TextStyle(
+                            fontSize: 36,
+                            height: 1.05,
+                            letterSpacing: -1.6,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 12),
                       if (hasPlan)
                         _StatusBadge(
                           text: diff > 0
@@ -694,25 +697,31 @@ class _HomePageState extends State<HomePage> {
                   horizontal: 12,
                   vertical: 8,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
                     Text(
                       'Next month: ${monthName(next.month)}'
                       '${next.year == widget.today.year ? '' : ' ${next.year}'}',
                       style: TextStyle(fontSize: 14, color: c.muted),
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      currency.format(nextPlan.dueMinor),
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: c.ink,
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          currency.format(nextPlan.dueMinor),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Icon(Icons.chevron_right, size: 18, color: c.muted),
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.chevron_right, size: 18, color: c.muted),
                   ],
                 ),
               ),
