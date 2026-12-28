@@ -89,6 +89,28 @@ class AppStore extends ChangeNotifier {
   MonthPlan month(DateTime today) =>
       MonthPlan(items: _items, cards: _cards, checks: _checks, today: today);
 
+  /// The day on or after which the Sunday card check may appear again, or null.
+  DateTime? get sundayAskOn {
+    final raw = _prefs.getString('sunday_ask_$_scope');
+    final parsed = raw == null ? null : DateTime.tryParse(raw);
+    return parsed == null ? null : dateOnly(parsed);
+  }
+
+  /// Whether the Sunday check was put off for [today] ("Later").
+  bool sundayQuietOn(DateTime today) => switch (sundayAskOn) {
+    final d? => today.isBefore(d),
+    null => false,
+  };
+
+  /// Puts the Sunday card check off until tomorrow.
+  Future<void> putOffSunday(DateTime today) async {
+    await _prefs.setString(
+      'sunday_ask_$_scope',
+      isoDate(today.add(const Duration(days: 1))),
+    );
+    _changed();
+  }
+
   List<Subscription> get refused => [
     for (final s in _items)
       if (_refused.contains(s.id)) s,
@@ -433,6 +455,7 @@ class AppStore extends ChangeNotifier {
       'currency_dirty_',
       'damaged_',
       'unread_',
+      'sunday_ask_',
     ]) {
       await _prefs.remove('$k$userId');
     }

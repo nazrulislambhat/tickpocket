@@ -21,6 +21,8 @@ import 'package:tickpocket/ui/days/card_delete_page.dart';
 import 'package:tickpocket/ui/days/card_expense_page.dart';
 import 'package:tickpocket/ui/days/card_form_page.dart';
 import 'package:tickpocket/ui/days/card_page.dart';
+import 'package:tickpocket/ui/days/check_page.dart';
+import 'package:tickpocket/ui/days/sunday_page.dart';
 import 'package:tickpocket/ui/editor_page.dart';
 import 'package:tickpocket/ui/shell.dart';
 import 'package:tickpocket/ui/theme.dart';
@@ -338,6 +340,74 @@ void main() {
         dark: dark,
       );
       await _save(t, 'card_delete$end');
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('sunday check phase 3, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final sunday = DateTime.utc(2026, 12, 20);
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      final green = PayCard(
+        id: AppStore.newId(),
+        name: 'Green card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id});
+      await s.saveCard(green, items: {s.items[5].id});
+
+      await show(
+        t,
+        SundayPage(
+          store: s,
+          plan: s.month(sunday),
+          today: sunday,
+          onStart: () {},
+          onLater: () {},
+          onSeeMonth: () {},
+          onSettings: () {},
+        ),
+        dark: dark,
+      );
+      await _save(t, 'sunday$end');
+
+      await show(
+        t,
+        CheckPage(
+          store: s,
+          reminders: Reminders(),
+          today: sunday,
+          cardIds: [blue.id, green.id],
+        ),
+        dark: dark,
+      );
+      await _save(t, 'check$end');
+
+      await s.check(blue.id, sunday, 400000);
+      await show(
+        t,
+        OverPlanPage(
+          store: s,
+          reminders: Reminders(),
+          today: sunday,
+          cardMonth: s.month(sunday).of(blue.id)!,
+        ),
+        dark: dark,
+      );
+      await _save(t, 'over_plan$end');
+
+      await s.check(green.id, sunday, 11900);
+      await show(
+        t,
+        AllCheckedPage(store: s, today: sunday),
+        dark: dark,
+      );
+      await _save(t, 'all_checked$end');
     });
   }
 }

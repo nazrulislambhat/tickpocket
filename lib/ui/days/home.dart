@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../auth/session.dart';
 import '../../core/billing.dart';
+import '../../core/cards.dart';
 import '../../core/config.dart';
 import '../../core/standing.dart';
 import '../../core/things.dart';
@@ -19,10 +20,12 @@ import '../theme.dart';
 import '../update_sheet.dart';
 import 'all_page.dart';
 import 'cancel_page.dart';
+import 'check_page.dart';
 import 'flip_number.dart';
 import 'motion.dart';
 import 'parts.dart';
 import 'pick_page.dart';
+import 'sunday_page.dart';
 import 'words.dart';
 
 const _red = Color(0xFFC5161D);
@@ -68,6 +71,8 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
   /// What is on the screen. Changes made while another page is on top wait
   /// here, so the person sees them happen when they come back.
   Board? _board;
+  MonthPlan? _plan;
+  bool _sunday = false;
   Standing? _shown;
   String _key = '';
   Moves _moves = Moves.still;
@@ -148,7 +153,8 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     return b.first;
   }
 
-  Color _colourOf(Standing? x) => x == null || x.asks
+  Color _colourOf(Standing? x, {bool sunday = false}) =>
+      sunday || x == null || x.asks
       ? _red
       : Theme.of(context).brightness == Brightness.dark
       ? _ink
@@ -157,23 +163,40 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
   /// Takes in what is saved now, and moves if it is about something else.
   void _refresh({bool first = false, Color? cover}) {
     final board = Board(widget.store.items, widget.today);
-    final was = _shown, wasColour = _board == null ? null : _colourOf(was);
+    final plan = widget.store.month(widget.today);
+    final was = _shown;
+    final wasColour = _board == null
+        ? null
+        : _colourOf(was, sunday: _sunday);
     final now = _pick(board);
-    final key = now == null
+    final dueNow = now != null && now.asks && now.days <= 0;
+    final sunday =
+        plan.toCheck.isNotEmpty &&
+        !widget.store.sundayQuietOn(widget.today) &&
+        !dueNow;
+    final key = sunday
+        ? 'sunday:${plan.toCheck.length}:${plan.dueMinor}'
+        : now == null
         ? ''
         : '${now.sub.id} ${now.sub.decision.name} ${isoDate(now.next!)} '
               '${now.days} ${now.asks}';
     _board = board;
+    _plan = plan;
+    _sunday = sunday;
     _shown = now;
     final moved = key != _key;
     _key = key;
     final old = cover ?? wasColour;
-    final colour = _colourOf(now);
+    final colour = _colourOf(now, sunday: sunday);
     if (!moved && cover == null) return;
-    if (_still || now == null) {
+    if (_still || sunday || now == null) {
       _moves = Moves.still;
       _flip = null;
       _icon.value = _lines.value = _sheet.value = 1;
+      if (old != null && old != colour && !_still) {
+        _old = old;
+        _sheet.forward(from: 0);
+      }
       return;
     }
     final lift = old != null && old != colour;
@@ -241,6 +264,29 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
       ),
     ),
   );
+
+  Future<void> _startCheck() async {
+    final ids = [
+      for (final c in widget.store.month(widget.today).toCheck) c.card.id,
+    ];
+    if (ids.isEmpty) return;
+    final res = await Navigator.of(context).push<Object?>(
+      _page(
+        CheckPage(
+          store: widget.store,
+          reminders: widget.reminders,
+          today: widget.today,
+          cardIds: ids,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (res == 'see_all') {
+      await _all();
+      return;
+    }
+    setState(() => _refresh(cover: res is Color ? res : null));
+  }
 
   Future<void> _run(Moves m) {
     setState(() => _moves = m);
@@ -338,7 +384,7 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
 
   Widget _screen(BuildContext context, Updater? updater) {
     final x = _shown;
-    final bg = _colourOf(x);
+    final bg = _colourOf(x, sunday: _sunday);
     final fg = bg == _red || bg == _ink ? Colors.white : _ink;
     final banner = updater?.wantsBanner ?? false;
     return AnnotatedRegion(
@@ -359,7 +405,19 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
                           constraints: const BoxConstraints(
                             maxWidth: daysWidth,
                           ),
-                          child: x == null
+                          child: _sunday && _plan != null
+                              ? SundayView(
+                                  store: widget.store,
+                                  plan: _plan!,
+                                  today: widget.today,
+                                  onStart: () => unawaited(_startCheck()),
+                                  onLater: () => unawaited(
+                                    widget.store.putOffSunday(widget.today),
+                                  ),
+                                  onSeeMonth: _all,
+                                  onSettings: _settings,
+                                )
+                              : x == null
                               ? _empty(fg)
                               : LayoutBuilder(
                                   builder: (context, box) =>
