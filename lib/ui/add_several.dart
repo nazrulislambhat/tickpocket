@@ -296,7 +296,7 @@ class _AddSeveralState extends State<AddSeveral> {
             : () => _goTo(details: true),
         child: Text(
           _details
-              ? 'Add ${_picked.length} to my calendar'
+              ? 'Add ${_picked.length} to TickPocket'
               : _picked.isEmpty
               ? 'Choose what you have'
               : 'Continue with ${_picked.length}',
