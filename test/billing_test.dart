@@ -138,6 +138,32 @@ void main() {
       '₹1,250 was due on 21 December',
     ));
     expect(say(Reminding.confirm, 20, '').$1, 'Did Figma confirm?');
+
+    expect(
+      reminderText(
+        name: 'Cloud',
+        kind: Reminding.keep,
+        date: d(2026, 12, 21),
+        shownOn: DateTime.utc(2026, 12, 18, 9),
+        price: '₹1,200',
+        cardName: 'Blue card',
+      ),
+      (
+        '3 days until Cloud',
+        'Takes ₹1,200 on Monday on Blue card. Still using it?',
+      ),
+    );
+    expect(
+      reminderText(
+        name: 'Cloud',
+        kind: Reminding.pay,
+        date: d(2026, 12, 21),
+        shownOn: DateTime.utc(2026, 12, 20, 9),
+        price: '₹1,200',
+        cardName: 'Blue card',
+      ),
+      ('1 day until Cloud', '₹1,200 is due on Monday on Blue card'),
+    );
   });
 
   test('json round trip', () {

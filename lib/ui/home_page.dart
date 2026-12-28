@@ -985,7 +985,9 @@ class _BudgetSheetCard extends StatelessWidget {
           const SizedBox(height: 16),
           _sheetRow(
             context,
-            label: 'Bills & subscriptions',
+            label: cards.isEmpty
+                ? 'Bills & subscriptions'
+                : 'Direct debits & bills',
             value: currency.format(plan.looseMinor),
           ),
           for (final cm in cards)
@@ -1200,8 +1202,13 @@ class _ActionCheckInCard extends StatelessWidget {
                                   ),
                                 ),
                                 Text(
-                                  '${dayWord(x.next!, today)} · '
-                                  '${currency.priceOf(x.sub)}',
+                                  [
+                                    dayWord(x.next!, today),
+                                    currency.priceOf(x.sub),
+                                    if (store.cards.isNotEmpty)
+                                      store.findCard(x.sub.cardId)?.name ??
+                                          'Direct debit',
+                                  ].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -1594,7 +1601,7 @@ class _MonthPaymentsCard extends StatelessWidget {
                 final subText = [
                   friendlyDate(r.date, today),
                   r.sub.cycle.label,
-                  if (cardName != null) cardName,
+                  if (store.cards.isNotEmpty) cardName ?? 'Direct debit',
                 ].join(' · ');
                 return RenewalRow(
                   leading: LogoTile.of(r.sub, size: 40),

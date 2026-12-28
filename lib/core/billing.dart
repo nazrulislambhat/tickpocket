@@ -367,35 +367,48 @@ enum Reminding {
 }
 
 /// What a reminder says: a title and a line under it. [price] is empty when
-/// there is none, or when prices are hidden.
+/// there is none, or when prices are hidden. [cardName] is included when the
+/// payment is linked to a card.
 (String, String) reminderText({
   required String name,
   required Reminding kind,
   required DateTime date,
   required DateTime shownOn,
   required String price,
+  String? cardName,
 }) {
   final days = dateOnly(date).difference(dateOnly(shownOn)).inDays;
   final day = dayPhrase(date, shownOn);
   final left = days == 1 ? '1 day until' : '$days days until';
+  final onCard = cardName == null || cardName.trim().isEmpty
+      ? ''
+      : ' on ${cardName.trim()}';
   // Short titles: a phone cuts off anything much longer than 25 letters.
   switch (kind) {
     case Reminding.keep:
       final takes = price.isEmpty ? 'charges you' : 'takes $price';
       return days <= 0
-          ? ('$name $takes today', 'Still using it?')
+          ? (
+              '$name $takes today',
+              onCard.isEmpty
+                  ? 'Still using it?'
+                  : 'Charged$onCard. Still using it?',
+            )
           : (
               '$left $name',
-              '${takes[0].toUpperCase()}${takes.substring(1)} $day. '
+              '${takes[0].toUpperCase()}${takes.substring(1)} $day$onCard. '
                   'Still using it?',
             );
     case Reminding.pay:
       final it = price.isEmpty ? 'It' : price;
       return days < 0
-          ? ('Have you paid $name?', '$it was due $day')
+          ? ('Have you paid $name?', '$it was due $day$onCard')
           : days == 0
-          ? ('$name is due today', '${price.isEmpty ? '' : '$price. '}Paid it?')
-          : ('$left $name', '$it is due $day');
+          ? (
+              '$name is due today',
+              '${price.isEmpty ? '' : '$price$onCard. '}Paid it?',
+            )
+          : ('$left $name', '$it is due $day$onCard');
     case Reminding.confirm:
       return ('Did $name confirm?', 'You asked to cancel it.');
     case Reminding.check:

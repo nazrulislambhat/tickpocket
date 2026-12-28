@@ -288,17 +288,20 @@ class Reminders extends ChangeNotifier {
       extraReserved: snoozeAt != null ? 1 : 0,
     );
 
+    final cardNames = {for (final c in cards) c.id: c.name};
     final logos = <String, String?>{};
     var id = 1;
     for (final p in planned.items) {
       final s = p.renewal.sub;
       final price = _price(s.amountMinor, currency);
+      final cardName = cardNames[s.cardId];
       final (title, body) = reminderText(
         name: s.name,
         kind: p.kind,
         date: p.renewal.date,
         shownOn: p.fireAt,
         price: price,
+        cardName: cardName,
       );
       final logo = logos[s.id] ??= await _logoFile(s.name, s);
       await _schedule(
@@ -317,6 +320,7 @@ class Reminders extends ChangeNotifier {
           'date': isoDate(p.renewal.date),
           'minute': s.minuteOfDay,
           'logo': logo,
+          if (cardName != null) 'card': cardName,
         }),
       );
     }
@@ -719,6 +723,7 @@ Future<void> answerReminder(NotificationResponse r) async {
     date: date,
     shownOn: at,
     price: j['price'] as String,
+    cardName: j['card'] as String?,
   );
   final android = plugin
       .resolvePlatformSpecificImplementation<
