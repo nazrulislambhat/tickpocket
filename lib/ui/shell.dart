@@ -3,16 +3,21 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../auth/session.dart';
+import '../core/cards.dart';
 import '../data/store.dart';
 import '../services/reminders.dart';
 import '../services/updater.dart';
 import 'add_several.dart';
+import 'cards_page.dart';
+import 'days/card_form_page.dart';
 import 'days/home.dart';
 import 'home_page.dart';
 import 'items_page.dart';
 import 'settings_page.dart';
 import 'top_nav.dart';
 import 'update_sheet.dart';
+
+enum _Tab { calendar, cards, items, settings }
 
 /// Phones show one payment at a time. Computers and large tablets show tabs,
 /// each of which keeps its place while another is showing.
@@ -43,7 +48,7 @@ class AppShell extends StatefulWidget {
 }
 
 class _AppShellState extends State<AppShell> {
-  int _tab = 0;
+  _Tab _tab = _Tab.calendar;
 
   bool _wide = false;
 
@@ -88,9 +93,24 @@ class _AppShellState extends State<AppShell> {
     store: widget.store,
     reminders: widget.reminders,
     today: widget.today,
+    onAddCard: () => unawaited(_addCard()),
   );
 
-  void _show(int tab) {
+  Future<void> _addCard() async {
+    final res = await openCardDialog<Object?>(
+      context,
+      CardFormPage(
+        store: widget.store,
+        reminders: widget.reminders,
+        today: widget.today,
+      ),
+    );
+    if (res is PayCard && mounted) {
+      _show(_Tab.cards);
+    }
+  }
+
+  void _show(_Tab tab) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _tab = tab);
   }
@@ -104,30 +124,54 @@ class _AppShellState extends State<AppShell> {
           today: widget.today,
           updater: widget.updater,
         )
-      : PopScope(
-          // Back goes to the calendar first, then leaves the app.
-          canPop: _tab == 0,
-          onPopInvokedWithResult: (popped, _) {
-            if (!popped) _show(0);
+      : ListenableBuilder(
+          listenable: widget.store,
+          builder: (context, _) {
+            final hasCards = widget.store.cards.isNotEmpty;
+            final current = !hasCards && _tab == _Tab.cards
+                ? _Tab.calendar
+                : _tab;
+            return PopScope(
+              // Back goes to the calendar first, then leaves the app.
+              canPop: current == _Tab.calendar,
+              onPopInvokedWithResult: (popped, _) {
+                if (!popped) _show(_Tab.calendar);
+              },
+              child: _layout(context, current, hasCards),
+            );
           },
-          child: _layout(context),
         );
 
   final _pages = GlobalKey();
 
-  Widget _layout(BuildContext context) {
+  Widget _layout(BuildContext context, _Tab current, bool hasCards) {
+    final visible = [
+      _Tab.calendar,
+      if (hasCards) _Tab.cards,
+      _Tab.items,
+      _Tab.settings,
+    ];
+    final stackIndex = visible.indexOf(current);
     // The key keeps every page as it was when the window changes shape.
     final pages = KeyedSubtree(
       key: _pages,
       child: IndexedStack(
-        index: _tab,
+        index: stackIndex,
         children: [
           HomePage(
             store: widget.store,
             reminders: widget.reminders,
             today: widget.today,
             onAddSeveral: _addSeveral,
+            onOpenCards: () => _show(_Tab.cards),
           ),
+          if (hasCards)
+            CardsPage(
+              store: widget.store,
+              reminders: widget.reminders,
+              today: widget.today,
+              onAddCard: () => unawaited(_addCard()),
+            ),
           ItemsPage(
             store: widget.store,
             reminders: widget.reminders,
@@ -152,9 +196,11 @@ class _AppShellState extends State<AppShell> {
       body: Column(
         children: [
           TopNav(
-            selected: _tab,
-            onSelected: _show,
+            selected: stackIndex,
+            showCards: hasCards,
+            onSelected: (i) => _show(visible[i]),
             onAdd: () => unawaited(_addSeveral()),
+            onAddCard: () => unawaited(_addCard()),
           ),
           Expanded(child: pages),
           ?banner,

@@ -12,9 +12,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tickpocket/auth/auth_pages.dart';
 import 'package:tickpocket/auth/session.dart';
 import 'package:tickpocket/core/billing.dart';
+import 'package:tickpocket/core/cards.dart';
 import 'package:tickpocket/data/store.dart';
 import 'package:tickpocket/services/logos.dart';
 import 'package:tickpocket/services/reminders.dart';
+import 'package:tickpocket/ui/cards_page.dart';
+import 'package:tickpocket/ui/days/card_add_expense_page.dart';
+import 'package:tickpocket/ui/days/card_delete_page.dart';
+import 'package:tickpocket/ui/days/card_expense_page.dart';
+import 'package:tickpocket/ui/days/card_form_page.dart';
+import 'package:tickpocket/ui/days/card_page.dart';
+import 'package:tickpocket/ui/days/check_page.dart';
+import 'package:tickpocket/ui/days/month_page.dart';
+import 'package:tickpocket/ui/days/sunday_page.dart';
 import 'package:tickpocket/ui/editor_page.dart';
 import 'package:tickpocket/ui/shell.dart';
 import 'package:tickpocket/ui/theme.dart';
@@ -275,4 +285,239 @@ void main() {
     await tap(t, find.text('Use my email'));
     await _save(t, 'sign_in_email');
   });
+
+  for (final dark in [false, true]) {
+    testWidgets('cards phase 2, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: _today.subtract(const Duration(days: 20)),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id, s.items[5].id});
+
+      await show(
+        t,
+        CardFormPage(store: s, reminders: Reminders(), today: _today),
+        dark: dark,
+      );
+      await _save(t, 'card_form$end');
+
+      await show(
+        t,
+        CardPage(store: s, reminders: Reminders(), today: _today, id: blue.id),
+        dark: dark,
+      );
+      await _save(t, 'card$end');
+
+      await show(
+        t,
+        CardExpensePage(
+          store: s,
+          reminders: Reminders(),
+          today: _today,
+          cardId: blue.id,
+          itemId: s.items[0].id,
+        ),
+        dark: dark,
+      );
+      await _save(t, 'card_expense$end');
+
+      await show(
+        t,
+        CardAddExpensePage(
+          store: s,
+          reminders: Reminders(),
+          today: _today,
+          card: blue,
+        ),
+        dark: dark,
+      );
+      await _save(t, 'card_add_expense$end');
+
+      await show(
+        t,
+        CardDeletePage(store: s, card: blue),
+        dark: dark,
+      );
+      await _save(t, 'card_delete$end');
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('sunday check phase 3, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final sunday = DateTime.utc(2026, 12, 20);
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      final green = PayCard(
+        id: AppStore.newId(),
+        name: 'Green card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id});
+      await s.saveCard(green, items: {s.items[5].id});
+
+      await show(
+        t,
+        SundayPage(
+          store: s,
+          plan: s.month(sunday),
+          today: sunday,
+          onStart: () {},
+          onLater: () {},
+          onSeeMonth: () {},
+          onSettings: () {},
+        ),
+        dark: dark,
+      );
+      await _save(t, 'sunday$end');
+
+      await show(
+        t,
+        CheckPage(
+          store: s,
+          reminders: Reminders(),
+          today: sunday,
+          cardIds: [blue.id, green.id],
+        ),
+        dark: dark,
+      );
+      await _save(t, 'check$end');
+
+      await s.check(blue.id, sunday, 400000);
+      await show(
+        t,
+        OverPlanPage(
+          store: s,
+          reminders: Reminders(),
+          today: sunday,
+          cardMonth: s.month(sunday).of(blue.id)!,
+        ),
+        dark: dark,
+      );
+      await _save(t, 'over_plan$end');
+
+      await s.check(green.id, sunday, 11900);
+      await show(
+        t,
+        AllCheckedPage(store: s, today: sunday),
+        dark: dark,
+      );
+      await _save(t, 'all_checked$end');
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('month and card chart phase 4, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final wed = DateTime.utc(2026, 12, 23);
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      final green = PayCard(
+        id: AppStore.newId(),
+        name: 'Green card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id});
+      await s.saveCard(green, items: {s.items[5].id});
+      await s.check(blue.id, DateTime.utc(2026, 12, 6), 149900);
+      await s.check(blue.id, DateTime.utc(2026, 12, 13), 260000);
+      await s.check(blue.id, DateTime.utc(2026, 12, 20), 390000);
+      await s.check(green.id, DateTime.utc(2026, 12, 20), 11900);
+
+      await show(
+        t,
+        MonthPage(store: s, reminders: Reminders(), today: wed),
+        dark: dark,
+      );
+      await _save(t, 'month$end');
+
+      await show(
+        t,
+        CardPage(store: s, reminders: Reminders(), today: wed, id: blue.id),
+        dark: dark,
+      );
+      await _save(t, 'card_chart$end');
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('wide cards phase 6, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final sunday = DateTime.utc(2026, 12, 20);
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      final green = PayCard(
+        id: AppStore.newId(),
+        name: 'Green card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id});
+      await s.saveCard(green, items: {s.items[5].id});
+      await s.check(blue.id, DateTime.utc(2026, 12, 6), 149900);
+      await s.check(blue.id, DateTime.utc(2026, 12, 13), 260000);
+
+      Future<void> showWide(Widget page) async {
+        t.view
+          ..physicalSize = const Size(1440, 900)
+          ..devicePixelRatio = 1
+          ..padding = FakeViewPadding.zero
+          ..viewPadding = FakeViewPadding.zero;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(
+          RepaintBoundary(
+            key: _shot,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: buildTheme(
+                dark ? Brightness.dark : Brightness.light,
+                phone: false,
+              ),
+              home: page,
+            ),
+          ),
+        );
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(seconds: 1)),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await showWide(
+        AppShell(
+          store: s,
+          session: AppSession(s),
+          reminders: Reminders(),
+          today: sunday,
+        ),
+      );
+      await _save(t, 'desktop_calendar_strip$end');
+
+      await showWide(
+        Scaffold(
+          body: CardsPage(
+            store: s,
+            reminders: Reminders(),
+            today: sunday,
+            onAddCard: () {},
+          ),
+        ),
+      );
+      await _save(t, 'desktop_cards$end');
+    });
+  }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/billing.dart';
@@ -6,8 +8,10 @@ import '../core/dates.dart';
 import '../data/store.dart';
 import '../services/reminders.dart';
 import 'badge.dart' show LogoTile, PulseBus;
+import 'days/check_page.dart' show openCardCheck;
 import 'fit_width.dart';
 import 'flip_calendar.dart';
+import 'icon_art.dart';
 import 'items_page.dart' show PageTitle;
 import 'renewal_row.dart';
 import 'rolling_text.dart';
@@ -21,12 +25,14 @@ class HomePage extends StatefulWidget {
     required this.reminders,
     required this.today,
     required this.onAddSeveral,
+    this.onOpenCards,
   });
 
   final AppStore store;
   final Reminders reminders;
   final DateTime today;
   final VoidCallback onAddSeveral;
+  final VoidCallback? onOpenCards;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -276,6 +282,70 @@ class _HomePageState extends State<HomePage> {
     );
     final wide = isWide(context);
     final roomy = isRoomy(context);
+    final toCheck = store.month(widget.today).toCheck;
+    final showStrip =
+        wide && toCheck.isNotEmpty && !store.sundayQuietOn(widget.today);
+
+    Widget checkStrip() {
+      final n = toCheck.length;
+      final label = '$n ${n == 1 ? 'card' : 'cards'} to check this week';
+      return Material(
+        color: c.paper,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: c.paperEdge),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          child: Row(
+            children: [
+              ArtIcon(
+                IconArt.of('icon:credit-card', 'Credit card'),
+                size: 26,
+                color: c.accent,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink,
+                  ),
+                ),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+                onPressed: () => unawaited(store.putOffSunday(widget.today)),
+                child: const Text('Later'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  backgroundColor: c.accent,
+                  foregroundColor: c.onAccent,
+                ),
+                onPressed: () => unawaited(() async {
+                  final res = await openCardCheck(
+                    context,
+                    store: store,
+                    reminders: widget.reminders,
+                    today: widget.today,
+                    cardIds: [for (final m in toCheck) m.card.id],
+                  );
+                  if (res == 'see_all') widget.onOpenCards?.call();
+                }()),
+                child: const Text('Start'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -394,62 +464,77 @@ class _HomePageState extends State<HomePage> {
         body: LayoutBuilder(
           builder: (context, box) {
             // As tall as the window, but never too short to read.
-            final height = (box.maxHeight - 48).clamp(560.0, 1100.0);
+            final stripRoom = showStrip ? 76.0 : 0.0;
+            final height = (box.maxHeight - 48 - stripRoom).clamp(
+              520.0,
+              1100.0,
+            );
             return SingleChildScrollView(
               primary: false,
               padding: const EdgeInsets.fromLTRB(40, 14, 40, 34),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: pageWidth - 80),
-                  child: SizedBox(
-                    height: height,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: FlipCalendar(
-                            height: height,
-                            price: store.currency.priceOf,
-                            month: _month,
-                            today: widget.today,
-                            renewalsFor: (m) => renewalsIn(store.items, m),
-                            bus: _bus,
-                            onMonth: (m) => setState(() => _month = m),
-                            onSettled: _settle,
-                            onDay: _openDay,
-                          ),
-                        ),
-                        const SizedBox(width: 44),
-                        SizedBox(
-                          width: 330,
-                          // With very large text everything scrolls together.
-                          child: scale > 1.35
-                              ? ListView(
-                                  primary: false,
-                                  children: [
-                                    header,
-                                    if (rows.isEmpty) empty,
-                                    for (var i = 0; i < rows.length; i++)
-                                      row(i),
-                                    ...after,
-                                  ],
-                                )
-                              : Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    header,
-                                    Expanded(
-                                      child: rows.isEmpty
-                                          ? SingleChildScrollView(child: empty)
-                                          : list(),
-                                    ),
-                                    ...after,
-                                  ],
-                                ),
-                        ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showStrip) ...[
+                        checkStrip(),
+                        const SizedBox(height: 14),
                       ],
-                    ),
+                      SizedBox(
+                        height: height,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: FlipCalendar(
+                                height: height,
+                                price: store.currency.priceOf,
+                                month: _month,
+                                today: widget.today,
+                                renewalsFor: (m) => renewalsIn(store.items, m),
+                                bus: _bus,
+                                onMonth: (m) => setState(() => _month = m),
+                                onSettled: _settle,
+                                onDay: _openDay,
+                              ),
+                            ),
+                            const SizedBox(width: 44),
+                            SizedBox(
+                              width: 330,
+                              // With very large text everything scrolls together.
+                              child: scale > 1.35
+                                  ? ListView(
+                                      primary: false,
+                                      children: [
+                                        header,
+                                        if (rows.isEmpty) empty,
+                                        for (var i = 0; i < rows.length; i++)
+                                          row(i),
+                                        ...after,
+                                      ],
+                                    )
+                                  : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        header,
+                                        Expanded(
+                                          child: rows.isEmpty
+                                              ? SingleChildScrollView(
+                                                  child: empty,
+                                                )
+                                              : list(),
+                                        ),
+                                        ...after,
+                                      ],
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -469,28 +554,39 @@ class _HomePageState extends State<HomePage> {
               constraints: const BoxConstraints(maxWidth: 1080),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(36, 14, 36, 0),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (showStrip) ...[
+                      checkStrip(),
+                      const SizedBox(height: 14),
+                    ],
                     Expanded(
-                      flex: 6,
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 40),
-                        child: header,
-                      ),
-                    ),
-                    const SizedBox(width: 48),
-                    Expanded(
-                      flex: 5,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          top(PageTitle(month)),
-                          const SizedBox(height: 14),
                           Expanded(
-                            child: rows.isEmpty
-                                ? SingleChildScrollView(child: empty)
-                                : list(),
+                            flex: 6,
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.fromLTRB(4, 0, 4, 40),
+                              child: header,
+                            ),
+                          ),
+                          const SizedBox(width: 48),
+                          Expanded(
+                            flex: 5,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                top(PageTitle(month)),
+                                const SizedBox(height: 14),
+                                Expanded(
+                                  child: rows.isEmpty
+                                      ? SingleChildScrollView(child: empty)
+                                      : list(),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

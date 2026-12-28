@@ -32,14 +32,24 @@ class TopNav extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.onAdd,
+    this.showCards = false,
+    this.onAddCard,
   });
   final int selected;
   final ValueChanged<int> onSelected;
   final VoidCallback onAdd;
+  final bool showCards;
+  final VoidCallback? onAddCard;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final items = [
+      'Calendar',
+      if (showCards) 'Cards',
+      'Everything',
+      'Settings',
+    ];
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.4,
       child: SafeArea(
@@ -63,7 +73,7 @@ class TopNav extends StatelessWidget {
                           const SizedBox(width: 4),
                           const BrandName(size: 22),
                           const SizedBox(width: 32),
-                          for (final (i, (_, label)) in tabs.indexed)
+                          for (final (i, label) in items.indexed)
                             Padding(
                               padding: const EdgeInsets.only(right: 4),
                               child: _tab(context, i, label),
@@ -86,6 +96,42 @@ class TopNav extends StatelessWidget {
                       child: const Text('Add'),
                     ),
                   ),
+                  if (onAddCard != null) ...[
+                    const SizedBox(width: 6),
+                    PopupMenuButton<String>(
+                      tooltip: 'Add menu',
+                      onSelected: (v) {
+                        if (v == 'card') {
+                          onAddCard!();
+                        } else {
+                          onAdd();
+                        }
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: 'payments',
+                          child: Text('Add payments'),
+                        ),
+                        PopupMenuItem(
+                          value: 'card',
+                          child: Text('Add a card'),
+                        ),
+                      ],
+                      child: Container(
+                        width: 48,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: c.button,
+                          borderRadius: BorderRadius.circular(23),
+                        ),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: c.onButton,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

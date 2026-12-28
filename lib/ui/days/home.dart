@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../auth/session.dart';
 import '../../core/billing.dart';
+import '../../core/cards.dart';
 import '../../core/config.dart';
 import '../../core/standing.dart';
 import '../../core/things.dart';
@@ -19,10 +20,13 @@ import '../theme.dart';
 import '../update_sheet.dart';
 import 'all_page.dart';
 import 'cancel_page.dart';
+import 'check_page.dart';
 import 'flip_number.dart';
+import 'month_page.dart';
 import 'motion.dart';
 import 'parts.dart';
 import 'pick_page.dart';
+import 'sunday_page.dart';
 import 'words.dart';
 
 const _red = Color(0xFFC5161D);
@@ -68,6 +72,8 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
   /// What is on the screen. Changes made while another page is on top wait
   /// here, so the person sees them happen when they come back.
   Board? _board;
+  MonthPlan? _plan;
+  bool _sunday = false;
   Standing? _shown;
   String _key = '';
   Moves _moves = Moves.still;
@@ -88,7 +94,13 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     super.initState();
     widget.store.addListener(_onStore);
     widget.reminders.opened.addListener(_onOpened);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onOpened());
+    widget.reminders.cardsOpened.addListener(_onCardsOpened);
+    widget.reminders.summaryOpened.addListener(_onSummaryOpened);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onOpened();
+      _onCardsOpened();
+      _onSummaryOpened();
+    });
   }
 
   @override
@@ -104,6 +116,14 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
       old.store.removeListener(_onStore);
       widget.store.addListener(_onStore);
     }
+    if (old.reminders != widget.reminders) {
+      old.reminders.opened.removeListener(_onOpened);
+      old.reminders.cardsOpened.removeListener(_onCardsOpened);
+      old.reminders.summaryOpened.removeListener(_onSummaryOpened);
+      widget.reminders.opened.addListener(_onOpened);
+      widget.reminders.cardsOpened.addListener(_onCardsOpened);
+      widget.reminders.summaryOpened.addListener(_onSummaryOpened);
+    }
     // The app was left open past midnight.
     if (old.today != widget.today) _onStore();
   }
@@ -112,6 +132,8 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
   void dispose() {
     widget.store.removeListener(_onStore);
     widget.reminders.opened.removeListener(_onOpened);
+    widget.reminders.cardsOpened.removeListener(_onCardsOpened);
+    widget.reminders.summaryOpened.removeListener(_onSummaryOpened);
     _icon.dispose();
     _lines.dispose();
     _sheet.dispose();
@@ -141,6 +163,34 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     }
   }
 
+  void _onCardsOpened() {
+    if (!mounted || !widget.reminders.cardsOpened.value) return;
+    widget.reminders.cardsOpened.value = false;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (widget.store.month(widget.today).toCheck.isNotEmpty) {
+      unawaited(_startCheck());
+    }
+  }
+
+  void _onSummaryOpened() {
+    final day = widget.reminders.summaryOpened.value;
+    if (!mounted || day == null) return;
+    widget.reminders.summaryOpened.value = null;
+    final navigator = Navigator.of(context);
+    navigator.popUntil((r) => r.isFirst);
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => MonthPage(
+            store: widget.store,
+            reminders: widget.reminders,
+            today: day,
+          ),
+        ),
+      ),
+    );
+  }
+
   Standing? _pick(Board b) {
     for (final x in b.live) {
       if (x.sub.id == _focus && x.asks) return x;
@@ -148,7 +198,8 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     return b.first;
   }
 
-  Color _colourOf(Standing? x) => x == null || x.asks
+  Color _colourOf(Standing? x, {bool sunday = false}) =>
+      sunday || x == null || x.asks
       ? _red
       : Theme.of(context).brightness == Brightness.dark
       ? _ink
@@ -157,23 +208,40 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
   /// Takes in what is saved now, and moves if it is about something else.
   void _refresh({bool first = false, Color? cover}) {
     final board = Board(widget.store.items, widget.today);
-    final was = _shown, wasColour = _board == null ? null : _colourOf(was);
+    final plan = widget.store.month(widget.today);
+    final was = _shown;
+    final wasColour = _board == null
+        ? null
+        : _colourOf(was, sunday: _sunday);
     final now = _pick(board);
-    final key = now == null
+    final dueNow = now != null && now.asks && now.days <= 0;
+    final sunday =
+        plan.toCheck.isNotEmpty &&
+        !widget.store.sundayQuietOn(widget.today) &&
+        !dueNow;
+    final key = sunday
+        ? 'sunday:${plan.toCheck.length}:${plan.dueMinor}'
+        : now == null
         ? ''
         : '${now.sub.id} ${now.sub.decision.name} ${isoDate(now.next!)} '
               '${now.days} ${now.asks}';
     _board = board;
+    _plan = plan;
+    _sunday = sunday;
     _shown = now;
     final moved = key != _key;
     _key = key;
     final old = cover ?? wasColour;
-    final colour = _colourOf(now);
+    final colour = _colourOf(now, sunday: sunday);
     if (!moved && cover == null) return;
-    if (_still || now == null) {
+    if (_still || sunday || now == null) {
       _moves = Moves.still;
       _flip = null;
       _icon.value = _lines.value = _sheet.value = 1;
+      if (old != null && old != colour && !_still) {
+        _old = old;
+        _sheet.forward(from: 0);
+      }
       return;
     }
     final lift = old != null && old != colour;
@@ -220,6 +288,16 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     ),
   );
 
+  Future<void> _month() => _go(
+    _page(
+      MonthPage(
+        store: widget.store,
+        reminders: widget.reminders,
+        today: widget.today,
+      ),
+    ),
+  );
+
   Future<void> _add() => _go(
     _page(
       PickPage(
@@ -241,6 +319,29 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
       ),
     ),
   );
+
+  Future<void> _startCheck() async {
+    final ids = [
+      for (final c in widget.store.month(widget.today).toCheck) c.card.id,
+    ];
+    if (ids.isEmpty) return;
+    final res = await Navigator.of(context).push<Object?>(
+      _page(
+        CheckPage(
+          store: widget.store,
+          reminders: widget.reminders,
+          today: widget.today,
+          cardIds: ids,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (res == 'see_all') {
+      await _month();
+      return;
+    }
+    setState(() => _refresh(cover: res is Color ? res : null));
+  }
 
   Future<void> _run(Moves m) {
     setState(() => _moves = m);
@@ -338,7 +439,7 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
 
   Widget _screen(BuildContext context, Updater? updater) {
     final x = _shown;
-    final bg = _colourOf(x);
+    final bg = _colourOf(x, sunday: _sunday);
     final fg = bg == _red || bg == _ink ? Colors.white : _ink;
     final banner = updater?.wantsBanner ?? false;
     return AnnotatedRegion(
@@ -359,7 +460,19 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
                           constraints: const BoxConstraints(
                             maxWidth: daysWidth,
                           ),
-                          child: x == null
+                          child: _sunday && _plan != null
+                              ? SundayView(
+                                  store: widget.store,
+                                  plan: _plan!,
+                                  today: widget.today,
+                                  onStart: () => unawaited(_startCheck()),
+                                  onLater: () => unawaited(
+                                    widget.store.putOffSunday(widget.today),
+                                  ),
+                                  onSeeMonth: _month,
+                                  onSettings: _settings,
+                                )
+                              : x == null
                               ? _empty(fg)
                               : LayoutBuilder(
                                   builder: (context, box) =>

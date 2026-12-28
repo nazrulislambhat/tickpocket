@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/config.dart';
+import '../../core/dates.dart';
 import '../../core/standing.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
 import '../icon_art.dart';
 import '../renewal_row.dart' show PriceOf;
 import '../theme.dart';
+import 'month_page.dart';
 import 'one_page.dart';
 import 'parts.dart';
 import 'pick_page.dart';
@@ -71,21 +73,62 @@ class _AllPageState extends State<AllPage> with SingleTickerProviderStateMixin {
     builder: (context, _) {
       final board = Board(widget.store.items, widget.today);
       final waiting = board.asking.length;
-      final sum = widget.store.currency.format(board.monthMinor);
+      final waitingText = waiting == 0
+          ? 'All sorted.'
+          : waiting == 1
+          ? '1 needs you.'
+          : '$waiting need you.';
+      final hasCards = widget.store.cards.isNotEmpty;
+      final sum = widget.store.currency.format(
+        hasCards ? widget.store.month(widget.today).dueMinor : board.monthMinor,
+      );
+      final month = monthName(widget.today.month);
       final rows = [...board.live, ...board.over];
       return DaysPage(
         trailing: PlusButton(onPressed: _add),
         children: [
           const BigTitle('Days until\nthey charge you'),
           const SizedBox(height: 12),
-          Text(
-            '$sum in the next 30 days. ${waiting == 0
-                ? 'All sorted.'
-                : waiting == 1
-                ? '1 needs you.'
-                : '$waiting need you.'}',
-            style: const TextStyle(fontSize: 17, height: 1.35),
-          ),
+          if (hasCards)
+            Semantics(
+              button: true,
+              child: InkWell(
+                onTap: () => _open(
+                  MonthPage(
+                    store: widget.store,
+                    reminders: widget.reminders,
+                    today: widget.today,
+                  ),
+                ),
+                borderRadius: BorderRadius.circular(10),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$sum due in $month',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              decoration: TextDecoration.underline,
+                            ),
+                          ),
+                          TextSpan(text: '. $waitingText'),
+                        ],
+                      ),
+                      style: const TextStyle(fontSize: 17, height: 1.35),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            Text(
+              '$sum in the next 30 days. $waitingText',
+              style: const TextStyle(fontSize: 17, height: 1.35),
+            ),
           const SizedBox(height: 12),
           ..._notices(),
           const SizedBox(height: 4),

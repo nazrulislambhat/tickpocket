@@ -5,6 +5,8 @@
 library;
 
 import 'billing.dart';
+import 'dates.dart';
+import 'money.dart';
 
 /// Only a name and an icon. Never a card number, an expiry date or a login.
 class PayCard {
@@ -214,3 +216,251 @@ class MonthPlan {
 
 bool _sameMonth(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month;
+
+/// One scheduled Sunday card-check reminder.
+class SundayReminder {
+  const SundayReminder({
+    required this.fireAt,
+    required this.count,
+    required this.dueMinor,
+    required this.month,
+  });
+
+  /// Wall-clock time in the phone's zone, carried as UTC fields.
+  final DateTime fireAt;
+  final int count;
+  final int dueMinor;
+  final int month;
+}
+
+/// The next [weeks] Sunday card-check reminders after [now], at [minuteOfDay]
+/// (minutes after midnight). Skips Sundays when no card asks, when every card
+/// has already been checked for that week, or when put off until [askOn].
+List<SundayReminder> planSundayReminders({
+  required Iterable<Subscription> items,
+  required Iterable<PayCard> cards,
+  required Iterable<CardCheck> checks,
+  required DateTime now,
+  required int minuteOfDay,
+  DateTime? askOn,
+  int weeks = 8,
+}) {
+  if (!cards.any((c) => c.askSunday)) return const [];
+  final wallNow = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+    now.hour,
+    now.minute,
+    now.second,
+  );
+  final today = dateOnly(now);
+  final firstSunday = today.weekday == DateTime.sunday
+      ? today
+      : sundayOf(today).add(const Duration(days: 7));
+  final out = <SundayReminder>[];
+  for (var w = 0; out.length < weeks && w <= weeks; w++) {
+    final day = firstSunday.add(Duration(days: 7 * w));
+    final fireAt = day.add(Duration(minutes: minuteOfDay));
+    if (!fireAt.isAfter(wallNow)) continue;
+    if (askOn != null && day.isBefore(askOn)) continue;
+    final plan = MonthPlan(
+      items: items,
+      cards: cards,
+      checks: checks,
+      today: day,
+    );
+    final count = plan.toCheck.length;
+    if (count == 0) continue;
+    out.add(
+      SundayReminder(
+        fireAt: fireAt,
+        count: count,
+        dueMinor: plan.dueMinor,
+        month: day.month,
+      ),
+    );
+  }
+  return out;
+}
+
+/// The last working day (Monday–Friday) of [year]-[month].
+DateTime lastWorkingDay(int year, int month) {
+  var d = DateTime.utc(year, month + 1, 0);
+  while (d.weekday == DateTime.saturday || d.weekday == DateTime.sunday) {
+    d = d.subtract(const Duration(days: 1));
+  }
+  return d;
+}
+
+/// One scheduled last-working-day bill and expense summary reminder.
+class MonthEndReminder {
+  const MonthEndReminder({
+    required this.fireAt,
+    required this.year,
+    required this.month,
+    required this.dueMinor,
+    required this.billsMinor,
+    required this.billsCount,
+    required this.cardsMinor,
+    required this.cardsCount,
+    required this.differenceMinor,
+  });
+
+  /// Wall-clock time in the phone's zone, carried as UTC fields.
+  final DateTime fireAt;
+  final int year;
+  final int month;
+  final int dueMinor;
+  final int billsMinor;
+  final int billsCount;
+  final int cardsMinor;
+  final int cardsCount;
+  final int differenceMinor;
+}
+
+/// The next [months] last-working-day summary reminders after [now], at
+/// [minuteOfDay] (minutes after midnight). Skips months with nothing due and
+/// no cards.
+List<MonthEndReminder> planMonthEndReminders({
+  required Iterable<Subscription> items,
+  required Iterable<PayCard> cards,
+  required Iterable<CardCheck> checks,
+  required DateTime now,
+  required int minuteOfDay,
+  int months = 3,
+}) {
+  final wallNow = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+    now.hour,
+    now.minute,
+    now.second,
+  );
+  final out = <MonthEndReminder>[];
+  for (var offset = 0; out.length < months && offset < months + 2; offset++) {
+    final probe = DateTime.utc(now.year, now.month + offset, 1);
+    final day = lastWorkingDay(probe.year, probe.month);
+    final fireAt = day.add(Duration(minutes: minuteOfDay));
+    if (!fireAt.isAfter(wallNow)) continue;
+    final plan = MonthPlan(
+      items: items,
+      cards: cards,
+      checks: checks,
+      today: day,
+    );
+    if (plan.dueMinor == 0 && plan.cards.isEmpty && plan.loose.isEmpty) {
+      continue;
+    }
+    out.add(
+      MonthEndReminder(
+        fireAt: fireAt,
+        year: day.year,
+        month: day.month,
+        dueMinor: plan.dueMinor,
+        billsMinor: plan.looseMinor,
+        billsCount: plan.loose.length,
+        cardsMinor: plan.cardsMinor,
+        cardsCount: plan.cards.length,
+        differenceMinor: plan.differenceMinor,
+      ),
+    );
+  }
+  return out;
+}
+
+/// Plans item reminders, weekly Sunday card reminders, and last-working-day
+/// month-end summary reminders within Android's [limit] without ever dropping
+/// Sunday or month-end reminders.
+({
+  List<PlannedReminder> items,
+  List<SundayReminder> sundays,
+  List<MonthEndReminder> monthEnds,
+})
+planAllReminders({
+  required Iterable<Subscription> items,
+  required Iterable<PayCard> cards,
+  required Iterable<CardCheck> checks,
+  required DateTime now,
+  required int sundayMinute,
+  DateTime? sundayAskOn,
+  bool monthEndOn = false,
+  int monthEndMinute = 1080,
+  int limit = 200,
+  int extraReserved = 0,
+}) {
+  final sundays = planSundayReminders(
+    items: items,
+    cards: cards,
+    checks: checks,
+    now: now,
+    minuteOfDay: sundayMinute,
+    askOn: sundayAskOn,
+  );
+  final monthEnds = monthEndOn
+      ? planMonthEndReminders(
+          items: items,
+          cards: cards,
+          checks: checks,
+          now: now,
+          minuteOfDay: monthEndMinute,
+        )
+      : const <MonthEndReminder>[];
+  final reserved = sundays.length + monthEnds.length + extraReserved;
+  final itemLimit = (limit - reserved).clamp(0, limit);
+  return (
+    items: planReminders(items, now, limit: itemLimit),
+    sundays: sundays,
+    monthEnds: monthEnds,
+  );
+}
+
+(String, String) monthEndReminderText(
+  MonthEndReminder m, {
+  required Currency currency,
+  required bool hidePrices,
+}) {
+  final month = monthName(m.month);
+  final title = '$month summary';
+  if (hidePrices) {
+    return (title, 'Your $month bill and expense summary is ready.');
+  }
+  final billsWord = m.billsCount == 1 ? '1 bill' : '${m.billsCount} bills';
+  final cardsWord = m.cardsCount == 1 ? '1 card' : '${m.cardsCount} cards';
+  final parts = <String>[];
+  if (m.billsCount > 0 && m.cardsCount > 0) {
+    parts.add(
+      '${currency.format(m.dueMinor)} total: '
+      '${currency.format(m.billsMinor)} in bills ($billsWord) and '
+      '${currency.format(m.cardsMinor)} across $cardsWord.',
+    );
+  } else if (m.billsCount > 0) {
+    parts.add('${currency.format(m.billsMinor)} in $billsWord this month.');
+  } else {
+    parts.add(
+      '${currency.format(m.cardsMinor)} across $cardsWord this month.',
+    );
+  }
+  if (m.cardsCount > 0 && m.differenceMinor > 0) {
+    parts.add('${currency.format(m.differenceMinor)} over plan.');
+  } else if (m.cardsCount > 0 && m.differenceMinor < 0) {
+    parts.add('${currency.format(-m.differenceMinor)} under plan.');
+  }
+  return (title, parts.join(' '));
+}
+
+(String, String) sundayReminderText({
+  required int count,
+  required int dueMinor,
+  required int month,
+  required Currency currency,
+  required bool hidePrices,
+}) {
+  const title = 'What’s on your cards?';
+  final body = hidePrices
+      ? '$count to check.'
+      : '$count to check. ${currency.format(dueMinor)} due in '
+            '${monthName(month)}.';
+  return (title, body);
+}

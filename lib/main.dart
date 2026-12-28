@@ -47,7 +47,15 @@ Future<void> main() async {
     prefs,
     answers: Answers.waiting,
     onChanged: (items) {
-      unawaited(reminders.reschedule(items, store.currency));
+      unawaited(
+        reminders.reschedule(
+          items,
+          store.currency,
+          cards: store.cards,
+          checks: store.checks,
+          sundayAskOn: store.sundayAskOn,
+        ),
+      );
       unawaited(logos.backfill(items, store.fillLogo));
     },
   );
@@ -119,6 +127,9 @@ class _TickPocketAppState extends State<TickPocketApp> {
     await widget.reminders.reschedule(
       widget.store.items,
       widget.store.currency,
+      cards: widget.store.cards,
+      checks: widget.store.checks,
+      sundayAskOn: widget.store.sundayAskOn,
     );
     await widget.store.sync();
   }

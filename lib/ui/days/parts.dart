@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/billing.dart';
+import '../../core/money.dart';
 import '../theme.dart';
 
 /// The widest a page gets on a small tablet.
@@ -372,10 +376,17 @@ class LineButton extends StatelessWidget {
 
 /// One of a few choices in a row. Selected ones are filled in.
 class Choice extends StatelessWidget {
-  const Choice(this.text, {super.key, required this.on, required this.onTap});
+  const Choice(
+    this.text, {
+    super.key,
+    required this.on,
+    required this.onTap,
+    this.padding = const EdgeInsets.symmetric(horizontal: 6),
+  });
   final String text;
   final bool on;
   final VoidCallback onTap;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -393,9 +404,9 @@ class Choice extends StatelessWidget {
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 52),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6),
+              padding: padding,
               child: Center(
                 widthFactor: 1,
                 child: FittedBox(
@@ -443,3 +454,239 @@ Route<T> cut<T>(Widget page) => PageRouteBuilder<T>(
   transitionsBuilder: (_, a, _, child) =>
       FadeTransition(opacity: a, child: child),
 );
+
+/// Puts the commas in as someone types: 18000 becomes 18,000.
+class PriceInputFormatter extends TextInputFormatter {
+  const PriceInputFormatter(this.currency);
+  final Currency currency;
+
+  /// Groups typed digits (with at most two decimal digits) according to
+  /// [currency]. Returns null when more than 9 whole digits are present.
+  static String? formatTyped(Currency currency, String raw) {
+    final typed = raw.replaceAll(RegExp('[^0-9.]'), '');
+    final dot = typed.indexOf('.');
+    var whole = dot < 0 ? typed : typed.substring(0, dot);
+    whole = whole.replaceFirst(RegExp('^0+(?=[0-9])'), '');
+    if (whole.length > 9) return null;
+    var text = whole.isEmpty ? '' : currency.group(whole);
+    if (dot >= 0) {
+      final rest = typed.substring(dot + 1).replaceAll('.', '');
+      text =
+          '${text.isEmpty ? '0' : text}.'
+          '${rest.length > 2 ? rest.substring(0, 2) : rest}';
+    }
+    return text;
+  }
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue old,
+    TextEditingValue now,
+  ) {
+    final text = formatTyped(currency, now.text);
+    if (text == null) return old;
+    // Stay after the same digit, wherever the commas went.
+    final end = now.selection.end < 0 ? now.text.length : now.selection.end;
+    final digits = now.text
+        .substring(0, end)
+        .replaceAll(RegExp('[^0-9.]'), '')
+        .length;
+    var at = 0, seen = 0;
+    while (at < text.length && seen < digits) {
+      if (text[at] != ',') seen++;
+      at++;
+    }
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(
+        offset: end == now.text.length ? text.length : at,
+      ),
+    );
+  }
+}
+
+/// Shows a SnackBar with Undo for ~6 seconds, or until closed with a screen
+/// reader.
+void showUndoSnack(
+  ScaffoldMessengerState messenger, {
+  required String message,
+  required bool accessible,
+  required Future<void> Function() onUndo,
+}) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        duration: accessible
+            ? const Duration(days: 1)
+            : const Duration(seconds: 6),
+        showCloseIcon: accessible,
+        content: Text(message),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => unawaited(onUndo()),
+        ),
+      ),
+    );
+}
+
+const cycleChoices = [
+  (BillingCycle.weekly, 'Week', 10),
+  (BillingCycle.monthly, 'Month', 12),
+  (BillingCycle.quarterly, '3 months', 16),
+  (BillingCycle.yearly, 'Year', 9),
+  (BillingCycle.once, 'Once', 10),
+];
+
+/// Big currency + price input with an ink line underneath.
+class PriceField extends StatelessWidget {
+  const PriceField({
+    super.key,
+    required this.controller,
+    required this.currency,
+    required this.onChanged,
+    this.label = 'What does it cost?',
+    this.autofocus = false,
+  });
+
+  final TextEditingController controller;
+  final Currency currency;
+  final ValueChanged<String> onChanged;
+  final String label;
+  final bool autofocus;
+
+  static TextStyle style(Color color) => TextStyle(
+    fontFamily: 'Instrument Sans',
+    fontFamilyFallback: const ['Rupee'],
+    fontSize: 60,
+    height: 1.1,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -3,
+    color: color,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MediaQuery.withNoTextScaling(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(currency.symbol, style: style(c.ink)),
+              const SizedBox(width: 2),
+              Expanded(
+                child: Semantics(
+                  label: label,
+                  child: TextField(
+                    controller: controller,
+                    autofocus: autofocus,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [PriceInputFormatter(currency)],
+                    onChanged: onChanged,
+                    style: style(c.ink),
+                    cursorColor: c.accent,
+                    decoration: InputDecoration(
+                      hintText: '0',
+                      hintStyle: style(c.faint),
+                      filled: false,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(height: 3, color: c.ink),
+      ],
+    );
+  }
+}
+
+/// Outlined picker box used for dates and times on phone pages.
+class PickerBox extends StatelessWidget {
+  const PickerBox({
+    super.key,
+    required this.text,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String text;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: c.ink, width: 2),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(text, style: const TextStyle(fontSize: 19)),
+                ),
+                const SizedBox(width: 8),
+                Icon(icon, color: c.ink, size: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks before moving an item that is already on another card.
+Future<bool> confirmMoveCard(
+  BuildContext context, {
+  required String itemName,
+  required String fromCard,
+  required String toCard,
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Move $itemName?'),
+        content: Text(
+          'It’s on $fromCard right now. Move it to '
+          '${toCard.isEmpty ? 'this card' : toCard}?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Move'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+String formatEditablePrice(Currency currency, int minor) => minor == 0
+    ? ''
+    : currency.format(minor).substring(currency.symbol.length);

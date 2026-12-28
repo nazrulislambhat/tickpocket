@@ -74,16 +74,21 @@ branch.
   and checks on the day that nothing was charged.
 - **Paid or later:** for bills. One you put off stays until it is paid.
 - **Everything:** one list of all your items, soonest first.
-- **On computers:** a wall calendar and a table, for now.
+- **Cards and Sunday checks:** add credit cards by name and icon only — never
+  card numbers, expiry dates or bank logins. Every Sunday the app asks for each
+  card's total, compares it with what you planned, and shows everything due this
+  month.
+- **On computers:** a wall calendar, a table and a Cards view.
 - **Anything with a date:** one-time, weekly, monthly, every 3 months or yearly.
 - **Reminders:** as many as you like per item, from a week before to the exact
-  time, or any custom number of minutes, hours, days or weeks. They are set on
+  time, or any custom number of minutes, hours, days or weeks. With cards,
+  Sunday reminders ask for your totals at the time you pick. They are set on
   the phone, so they work offline.
 - **Icons:** 240 everyday things from rent and EMI to school fees, over 4,500
   company logos, or a picture of your own.
 - **Works without an account:** sign in only if you want a backup or a second
-  phone. Items and currency follow you, changes made offline sync later, and
-  the newest edit wins.
+  phone. Items, cards, totals and currency follow you, changes made offline sync
+  later, and the newest edit wins.
 - **Currencies:** rupee, US dollar, euro, pound and New Zealand dollar. One
   currency is used for the whole app.
 - **Accessible:** built with screen reader labels, larger text and Android's
@@ -136,9 +141,14 @@ starts keeping or sending anything new.
 ### Where things are
 
 - `lib/core/billing.dart`: renewal dates and reminder times
+- `lib/core/cards.dart`: card totals, monthly plan and Sunday check rules
+- `lib/core/card_designs.dart`: stylized Indian credit card mockup catalog
+  and name matching
 - `lib/core/curl.dart`: page-curl geometry
 - `lib/core/brands.dart`, `lib/core/logo_fit.dart`: logo matching and fitting
-- `lib/ui/`: screens
+- `lib/ui/`: screens, including `lib/ui/card_art.dart` for card mockups,
+  `lib/ui/cards_page.dart` for computers and `lib/ui/days/` for phones (items,
+  cards, Sunday check and this month)
 - `lib/data/store.dart`: offline-first storage and sync
 - `lib/services/reminders.dart`: Android notifications
 - `lib/auth/`: sign in, sign up, reset, sign out, delete account
