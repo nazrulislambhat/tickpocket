@@ -33,6 +33,7 @@ Future<Object?> openCardCheck(
     today: today,
     cardIds: cardIds,
     singleCard: singleCard,
+    inDialog: true,
   );
   return showDialog<Object?>(
     context: context,
@@ -62,6 +63,7 @@ class CheckPage extends StatefulWidget {
     required this.today,
     required this.cardIds,
     this.singleCard = false,
+    this.inDialog = false,
   });
 
   final AppStore store;
@@ -69,6 +71,7 @@ class CheckPage extends StatefulWidget {
   final DateTime today;
   final List<String> cardIds;
   final bool singleCard;
+  final bool inDialog;
 
   @override
   State<CheckPage> createState() => _CheckPageState();
@@ -82,6 +85,7 @@ class _CheckPageState extends State<CheckPage> {
   Timer? _blink;
   bool _cursorOn = true;
   bool _busy = false;
+  bool _done = false;
 
   @override
   void didChangeDependencies() {
@@ -159,6 +163,13 @@ class _CheckPageState extends State<CheckPage> {
       navigator.pop(true);
       return;
     }
+    if (widget.inDialog) {
+      setState(() {
+        _done = true;
+        _busy = false;
+      });
+      return;
+    }
     await navigator.pushReplacement<Object?, Object?>(
       cut<Object?>(
         AllCheckedPage(store: widget.store, today: widget.today),
@@ -167,7 +178,9 @@ class _CheckPageState extends State<CheckPage> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
+  Widget build(BuildContext context) => _done
+      ? AllCheckedPage(store: widget.store, today: widget.today)
+      : ListenableBuilder(
     listenable: widget.store,
     builder: (context, _) {
       if (_index >= widget.cardIds.length) {

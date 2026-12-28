@@ -112,6 +112,7 @@ void main() {
     await t.pumpAndSettle();
     await tap(t, 'Add a card');
     await t.enterText(find.byType(TextField).first, 'Blue card');
+    await t.pumpAndSettle();
     await tap(t, 'Save');
 
     expect(store.cards.single.name, 'Blue card');

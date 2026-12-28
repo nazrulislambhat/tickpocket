@@ -320,10 +320,15 @@ class _AddSeveralState extends State<AddSeveral> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Semantics(
                           header: true,
                           child: Text(
                             'Your list',
@@ -335,22 +340,27 @@ class _AddSeveralState extends State<AddSeveral> {
                             ),
                           ),
                         ),
-                      ),
-                      if (!widget.offered && widget.onAddCard != null)
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () {
-                                  Navigator.pop(context);
-                                  widget.onAddCard!();
-                                },
-                          child: const Text('Add a card'),
+                        Wrap(
+                          spacing: 4,
+                          children: [
+                            if (!widget.offered && widget.onAddCard != null)
+                              TextButton(
+                                onPressed: _busy
+                                    ? null
+                                    : () {
+                                        Navigator.pop(context);
+                                        widget.onAddCard!();
+                                      },
+                                child: const Text('Add a card'),
+                              ),
+                            TextButton(
+                              onPressed: _busy ? null : _close,
+                              child: Text(_closeLabel),
+                            ),
+                          ],
                         ),
-                      TextButton(
-                        onPressed: _busy ? null : _close,
-                        child: Text(_closeLabel),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Expanded(
