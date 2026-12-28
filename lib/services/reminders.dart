@@ -187,7 +187,8 @@ class Reminders extends ChangeNotifier {
   /// to lock the phone.
   Future<void> test({Duration wait = Duration.zero}) async {
     final now = DateTime.now();
-    final (items, currency) = _last ?? (const <Subscription>[], Currency.inr);
+    final items = _last?.$1 ?? const <Subscription>[];
+    final currency = _last?.$2 ?? Currency.inr;
     final sub = planReminders(items, now, limit: 1).firstOrNull?.renewal.sub;
     final (title, body) = reminderText(
       name: sub?.name ?? 'Netflix',
