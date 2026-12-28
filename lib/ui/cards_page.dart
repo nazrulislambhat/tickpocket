@@ -14,7 +14,7 @@ import 'days/card_form_page.dart';
 import 'days/card_page.dart';
 import 'days/check_page.dart';
 import 'days/month_page.dart';
-import 'days/parts.dart';
+import 'days/parts.dart' hide BigTitle;
 import 'days/words.dart';
 import 'fit_width.dart';
 import 'icon_art.dart';
