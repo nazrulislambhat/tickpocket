@@ -61,21 +61,24 @@ class _AppShellState extends State<AppShell> {
   _Tab _tab = _Tab.month;
   final _pages = GlobalKey();
 
-  Future<void> _add() => isWide(context)
-      ? openAddSeveral(
-          context,
-          store: widget.store,
-          reminders: widget.reminders,
-          today: widget.today,
-          onAddCard: () => unawaited(_addCard()),
-        )
-      : _open(
-          PickPage(
+  Future<void> _add() {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    return isWide(context)
+        ? openAddSeveral(
+            context,
             store: widget.store,
             reminders: widget.reminders,
             today: widget.today,
-          ),
-        );
+            onAddCard: () => unawaited(_addCard()),
+          )
+        : _open(
+            PickPage(
+              store: widget.store,
+              reminders: widget.reminders,
+              today: widget.today,
+            ),
+          );
+  }
 
   Future<void> _addCard() async {
     final res = await openPanel<Object?>(
@@ -197,6 +200,15 @@ class _AppShellState extends State<AppShell> {
     void onAdd() => unawaited(onCards ? _addCard() : _add());
     void onSelected(int i) => _show(tabs[i]);
     return Scaffold(
+      bottomNavigationBar: wide
+          ? null
+          : BottomNav(
+              tabs: names,
+              selected: tabs.indexOf(current),
+              onSelected: onSelected,
+              add: add,
+              onAdd: onAdd,
+            ),
       body: Column(
         children: [
           if (wide)
@@ -209,14 +221,6 @@ class _AppShellState extends State<AppShell> {
             ),
           Expanded(key: const ValueKey('pages'), child: pages),
           ?banner,
-          if (!wide)
-            BottomNav(
-              tabs: names,
-              selected: tabs.indexOf(current),
-              onSelected: onSelected,
-              add: add,
-              onAdd: onAdd,
-            ),
         ],
       ),
     );

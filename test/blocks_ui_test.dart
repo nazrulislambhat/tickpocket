@@ -131,7 +131,7 @@ void main() {
   testWidgets('the month on a phone, and keeping one', (t) async {
     final store = await open(t, items: march, cards: [blue]);
     expect(said('₹12,516 still to pay'), findsOneWidget);
-    expect(find.text('Gym in 2 days'), findsOneWidget);
+    expect(find.text('Gym in\u00A02\u00A0days'), findsOneWidget);
     expect(find.text('₹1,499. Still using it?'), findsOneWidget);
     expect(find.text('2 paid'), findsOneWidget);
     await tap(t, 'Keep');
@@ -150,7 +150,7 @@ void main() {
     expect(find.textContaining('please cancel my gym'), findsOneWidget);
     await tap(t, 'Remind me tomorrow');
     expect(store.find('Gym')!.decision, Decision.cancelling);
-    expect(find.textContaining('Gym in 2 days'), findsNothing);
+    expect(find.textContaining('Gym in'), findsNothing);
 
     final again = await open(
       t,
@@ -167,7 +167,7 @@ void main() {
     await tap(t, 'It’s cancelled');
     expect(again.find('Gym')!.cancelled, isTrue);
     expect(find.textContaining('₹17,988 a year stays with you'), findsOne);
-    expect(find.text('All paid.'), findsOneWidget);
+    expect(find.text('Nothing due.'), findsOneWidget);
   });
 
   testWidgets('a payment, its price, and the full list', (t) async {

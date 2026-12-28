@@ -67,8 +67,8 @@ for (const [name, options] of Object.entries({
       await go("Month"); await tap(page, "button", "Keep"); await page.waitForTimeout(600); await shot("5-kept");
       await tap(page, "button", /^Car loan/); await shot("6-one"); await tap(page, "button", "Back");
       await tap(page, "button", "Add a payment");
-      await page.getByLabel("Search or type a name").first().click(); await page.keyboard.type("Netflix", { delay: 30 }); await page.waitForTimeout(500);
-      await tap(page, "button", "Netflix"); await tap(page, "button", "Clear search"); await shot("7-add");
+      await page.getByLabel("Search or type a name").first().click(); await page.waitForTimeout(500); await page.keyboard.type("Netflix", { delay: 30 }); await page.waitForTimeout(500);
+      await page.getByRole("checkbox", { name: "Netflix" }).or(page.getByRole("button", { name: "Netflix" })).first().click(); await page.waitForTimeout(700); await tap(page, "button", "Clear search"); await shot("7-add");
       if (options.viewport.width < 1100) await tap(page, "button", "Continue with 1");
       await page.getByRole("button", { name: /^Next payment$/ }).first().click({ timeout: 15000 }); await page.waitForTimeout(700); await tap(page, "button", "OK");
       await tap(page, "button", "Add 1 to TickPocket"); await page.waitForTimeout(800); await shot("8-saved");

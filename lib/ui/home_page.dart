@@ -293,15 +293,18 @@ class _HomePageState extends State<HomePage> {
       else ...[
         _first(context, m, hues, tall: false),
         gap,
-        BlockRows(
-          most: _most(context),
-          lead: 1.4,
-          blocks: [
-            for (final x in m.rest)
-              (size) => _payment(context, x, hues, size: size),
-            (size) => _paidTile(context, m, size),
-          ],
-        ),
+        if (m.rest.isEmpty)
+          _PaidLine(paid: m.paid.length, onTap: widget.onEverything)
+        else
+          BlockRows(
+            most: _most(context),
+            lead: 1.4,
+            blocks: [
+              for (final x in m.rest)
+                (size) => _payment(context, x, hues, size: size),
+              (size) => _paidTile(context, m, size),
+            ],
+          ),
       ],
       if (widget.onSignIn case final signIn?) ...[
         gap,
@@ -575,7 +578,11 @@ class PhoneTop extends StatelessWidget {
             ),
           ),
         ),
-        if (onSettings != null) LineButton('Settings', onPressed: onSettings),
+        if (onSettings != null)
+          Transform.translate(
+            offset: const Offset(8, 0),
+            child: LineButton('Settings', onPressed: onSettings),
+          ),
       ],
     ),
   );
@@ -606,7 +613,7 @@ class _NextBlock extends StatelessWidget {
     final x = item, s = x.sub;
     final title = x.days < 0
         ? '${s.name} was due ${inDays(x.days)}'
-        : '${s.name} ${inDays(x.days)}';
+        : '${s.name} ${inDays(x.days).replaceAll(' ', '\u00A0')}';
     final question = !needsYou(x)
         ? (x.kept ? 'You’re keeping it.' : 'Nothing to do yet.')
         : x.cancelling
@@ -719,12 +726,14 @@ class _AllPaid extends StatelessWidget {
         ? ''
         : ' Next is ${next.sub.name}, on ${next.next!.day}\u00A0'
               '${monthName(next.next!.month)}.';
+    // With nothing paid either, there was nothing to do this month.
+    final none = month.paid.isEmpty;
     final words = [
-      const BlockText('All paid.', size: 68),
+      BlockText(none ? 'Nothing due.' : 'All paid.', size: 68, shrink: true),
       const SizedBox(height: 6),
       BlockText(
         month.paidMinor == 0
-            ? 'Nothing due this month.$then'
+            ? '${none ? 'You’re clear until the end of the month' : 'This month is done'}.$then'
             : '$total this month.$then',
         size: 19,
         weight: FontWeight.w500,
@@ -929,6 +938,29 @@ class _Waiting extends StatelessWidget {
             ),
           ),
         ],
+      ],
+    ),
+  );
+}
+
+/// The way to the full list when there is nothing else to show.
+class _PaidLine extends StatelessWidget {
+  const _PaidLine({required this.paid, required this.onTap});
+  final int paid;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Block(
+    paint: context.quietPaint,
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+    label: paid > 0 ? '$paid paid. See everything' : 'See everything',
+    onTap: onTap,
+    child: Row(
+      children: [
+        Expanded(
+          child: BlockText(paid > 0 ? '$paid paid' : 'Everything', size: 20),
+        ),
+        Icon(Icons.chevron_right, size: 28, color: context.colors.ink),
       ],
     ),
   );

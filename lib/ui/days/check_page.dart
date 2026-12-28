@@ -479,7 +479,9 @@ class OverPlanPage extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   ArtIcon(
-                                    IconArt.card(cardMonth.card),
+                                    context.blocks
+                                        ? cardIcon(cardMonth.card)
+                                        : IconArt.card(cardMonth.card),
                                     size: 72 * short,
                                     color: Colors.white,
                                   ),

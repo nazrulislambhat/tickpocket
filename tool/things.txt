@@ -30,7 +30,7 @@ Water|drop|water bill, water tanker, bwssb, jal board
 Gas cylinder|gas-can|lpg, cylinder, cooking gas, gas booking
 Piped gas|flame|png, gas bill, pipeline gas
 Broadband|bold:wifi-high|internet, wifi, wi-fi, fibre, fiber, router
-Mobile recharge|device-mobile|phone plan, phone bill, prepaid, recharge, postpaid, sim, mobile bill
+Mobile recharge|device-mobile|phone, mobile, phone plan, phone bill, prepaid, recharge, postpaid, sim, mobile bill
 Data pack|bold:cell-signal-high|roaming, esim, mobile data
 Landline|phone|telephone, home phone
 DTH|television|dish, tv recharge, cable tv, cable, set top box, television

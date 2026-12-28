@@ -90,14 +90,17 @@ class FirstPage extends StatelessWidget {
           header: true,
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.3,
-            child: Text(
-              'What do you pay for?',
-              style: TextStyle(
-                fontSize: wide ? 88 : 50,
-                height: 0.98,
-                fontWeight: FontWeight.w600,
-                letterSpacing: wide ? -5 : -3,
-                color: c.ink,
+            child: Padding(
+              padding: EdgeInsets.only(right: wide ? 0 : 40),
+              child: Text(
+                'What do you pay for?',
+                style: TextStyle(
+                  fontSize: wide ? 88 : 50,
+                  height: 0.98,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: wide ? -5 : -3,
+                  color: c.ink,
+                ),
               ),
             ),
           ),

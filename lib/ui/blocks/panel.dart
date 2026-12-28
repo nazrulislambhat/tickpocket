@@ -6,14 +6,21 @@ import '../top_nav.dart' show isWide;
 
 /// Opens a page the way each screen expects: full on a phone, and in a panel
 /// on a computer. Pages opened from it stay in the same panel.
-Future<T?> openPanel<T>(BuildContext context, Widget page) => isWide(context)
-    ? showDialog<T>(
-        context: context,
-        // A stray click can't lose what was typed.
-        barrierDismissible: false,
-        builder: (_) => Panel<T>(page: page),
-      )
-    : Navigator.of(context).push<T>(MaterialPageRoute<T>(builder: (_) => page));
+Future<T?> openPanel<T>(BuildContext context, Widget page) {
+  if (!isWide(context)) {
+    return Navigator.of(
+      context,
+    ).push<T>(MaterialPageRoute<T>(builder: (_) => page));
+  }
+  // It would cover the buttons in the panel.
+  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  return showDialog<T>(
+    context: context,
+    // A stray click can't lose what was typed.
+    barrierDismissible: false,
+    builder: (_) => Panel<T>(page: page),
+  );
+}
 
 /// The panel itself, which fills a small window.
 class Panel<T> extends StatefulWidget {

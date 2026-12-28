@@ -400,6 +400,17 @@ ThemeData _themeOf(AppColors c, Brightness brightness, _Look look) {
         (s) => picked(s, c.ink, c.ring),
       ),
     ),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: look.blocks ? c.button : null,
+      actionTextColor: look.blocks ? c.onButton : null,
+      closeIconColor: look.blocks ? c.onButton : null,
+      contentTextStyle: look.blocks
+          ? text(16, FontWeight.w500, c.onButton)
+          : null,
+      shape: look.blocks
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))
+          : null,
+    ),
   );
 }
