@@ -17,7 +17,9 @@ import 'package:tickpocket/ui/shell.dart';
 import 'package:tickpocket/ui/theme.dart';
 
 void main() {
-  final today = DateTime.utc(2026, 3, 15);
+  // Wednesday, with existing cards added Monday so the Sunday check isn't open.
+  final today = DateTime.utc(2026, 3, 18);
+  final addedThisWeek = DateTime.utc(2026, 3, 16);
   DateTime day(int n) => today.add(Duration(days: n));
 
   setUpAll(() async {
@@ -136,7 +138,11 @@ void main() {
   testWidgets('adding a card with items, moving from another card, editing', (
     t,
   ) async {
-    final green = PayCard(id: AppStore.newId(), name: 'Green card', addedOn: day(-10));
+    final green = PayCard(
+      id: AppStore.newId(),
+      name: 'Green card',
+      addedOn: addedThisWeek,
+    );
     final (store, reminders) = await open(
       t,
       cards: [green],
@@ -190,7 +196,11 @@ void main() {
     testWidgets('deleting a card (${withItems ? 'with' : 'keeping'} items) and undo', (
       t,
     ) async {
-      final blue = PayCard(id: AppStore.newId(), name: 'Blue card', addedOn: day(-5));
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: addedThisWeek,
+      );
       final (store, _) = await open(
         t,
         cards: [blue],
@@ -374,7 +384,11 @@ void main() {
   ]) {
     testWidgets('cards screens fit ${size.width.round()}x${size.height.round()} '
         'at ${text}x text', (t) async {
-      final blue = PayCard(id: AppStore.newId(), name: 'Blue card', addedOn: day(-5));
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: addedThisWeek,
+      );
       final (store, _) = await open(
         t,
         size: size,

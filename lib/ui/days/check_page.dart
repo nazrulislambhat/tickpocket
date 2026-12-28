@@ -37,35 +37,33 @@ class CheckPage extends StatefulWidget {
   State<CheckPage> createState() => _CheckPageState();
 }
 
-class _CheckPageState extends State<CheckPage>
-    with SingleTickerProviderStateMixin {
+class _CheckPageState extends State<CheckPage> {
   int _index = 0;
   final _amount = PadAmount();
   final _entered = <String, int>{};
   final _focus = FocusNode();
-  late final _cursor = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 550),
-  );
+  Timer? _blink;
+  bool _cursorOn = true;
   bool _busy = false;
-  bool _cursorStarted = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final still = MediaQuery.disableAnimationsOf(context);
     if (still) {
-      _cursor.stop();
-      _cursor.value = 1;
-    } else if (!_cursorStarted) {
-      _cursorStarted = true;
-      unawaited(_cursor.repeat(reverse: true));
+      _blink?.cancel();
+      _blink = null;
+      _cursorOn = true;
+    } else {
+      _blink ??= Timer.periodic(const Duration(milliseconds: 530), (_) {
+        if (mounted) setState(() => _cursorOn = !_cursorOn);
+      });
     }
   }
 
   @override
   void dispose() {
-    _cursor.dispose();
+    _blink?.cancel();
     _focus.dispose();
     super.dispose();
   }
@@ -199,17 +197,12 @@ class _CheckPageState extends State<CheckPage>
                       ),
                     ),
                     const SizedBox(width: 3),
-                    AnimatedBuilder(
-                      animation: _cursor,
-                      builder: (context, _) => Opacity(
-                        opacity: MediaQuery.disableAnimationsOf(context)
-                            ? 1
-                            : (_cursor.value > 0.45 ? 1 : 0),
-                        child: Container(
-                          width: 3,
-                          height: 48,
-                          color: c.accent,
-                        ),
+                    Opacity(
+                      opacity: _cursorOn ? 1 : 0,
+                      child: Container(
+                        width: 3,
+                        height: 48,
+                        color: c.accent,
                       ),
                     ),
                   ],
