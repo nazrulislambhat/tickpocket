@@ -15,6 +15,7 @@ import 'package:tickpocket/ui/days/check_page.dart';
 import 'package:tickpocket/ui/flip_calendar.dart';
 import 'package:tickpocket/ui/shell.dart';
 import 'package:tickpocket/ui/theme.dart';
+import 'package:tickpocket/ui/top_nav.dart';
 
 void main() {
   final sunday = DateTime.utc(2026, 3, 15);
@@ -116,7 +117,10 @@ void main() {
     await tap(t, 'Save');
 
     expect(store.cards.single.name, 'Blue card');
-    expect(find.text('Cards'), findsOneWidget);
+    expect(
+      find.descendant(of: find.byType(TopNav), matching: find.text('Cards')),
+      findsOneWidget,
+    );
     expect(find.byType(CardsPage), findsOneWidget);
     expect(t.takeException(), isNull);
   });
