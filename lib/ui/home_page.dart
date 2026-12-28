@@ -98,7 +98,6 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.store,
     builder: (context, _) {
-      final c = context.colors;
       final store = widget.store;
       final currency = store.currency;
       final currentMonth = YearMonth.of(widget.today);
@@ -1225,13 +1224,13 @@ class _ActionCheckInCard extends StatelessWidget {
                           onPressed: () => unawaited(
                             onAnswer(
                               x,
-                              x.ask == Ask.keep
+                              x.sub.ask == Ask.keep
                                   ? Decision.cancelled
                                   : Decision.later,
                             ),
                           ),
                           child: Text(
-                            x.ask == Ask.keep ? 'Cancel' : 'Later',
+                            x.sub.ask == Ask.keep ? 'Cancel' : 'Later',
                             style: const TextStyle(fontSize: 13),
                           ),
                         ),
@@ -1248,13 +1247,13 @@ class _ActionCheckInCard extends StatelessWidget {
                           onPressed: () => unawaited(
                             onAnswer(
                               x,
-                              x.ask == Ask.keep
+                              x.sub.ask == Ask.keep
                                   ? Decision.keep
                                   : Decision.paid,
                             ),
                           ),
                           child: Text(
-                            x.ask == Ask.keep ? 'Keep' : 'Paid',
+                            x.sub.ask == Ask.keep ? 'Keep' : 'Paid',
                             style: const TextStyle(fontSize: 13),
                           ),
                         ),
