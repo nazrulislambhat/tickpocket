@@ -908,16 +908,18 @@ class _BudgetSheetCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: Text(
-                  '$mName budget',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: c.muted,
-                  ),
+              Text(
+                '$mName budget',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: c.muted,
                 ),
               ),
               _StatusBadge(
@@ -1022,12 +1024,14 @@ class _BudgetSheetCard extends StatelessWidget {
                           style: TextStyle(fontSize: 13.5, color: c.muted),
                         ),
                       ),
-                      Text(
-                        currency.format(nextTotal),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: c.ink,
+                      FitWidth(
+                        child: Text(
+                          currency.format(nextTotal),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -1067,13 +1071,15 @@ class _BudgetSheetCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: alert ? c.red : c.ink,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          FitWidth(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: alert ? c.red : c.ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
@@ -1261,7 +1267,7 @@ class _ActionCheckInCard extends StatelessWidget {
                       ],
                     );
                     if (box.maxWidth >= 420 &&
-                        MediaQuery.textScalerOf(context).scale(14) <= 22) {
+                        MediaQuery.textScalerOf(context).scale(14) <= 18) {
                       return Row(
                         children: [
                           Expanded(child: info),
@@ -1312,13 +1318,15 @@ class _ActionCheckInCard extends StatelessWidget {
                         style: TextStyle(fontSize: 13, color: c.muted),
                       ),
                       const SizedBox(width: 14),
-                      Text(
-                        currency.priceOf(r.sub),
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: c.ink,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                      FitWidth(
+                        child: Text(
+                          currency.priceOf(r.sub),
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: c.ink,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ],
@@ -1439,14 +1447,17 @@ class _YourCardsSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
                 children: [
                   ArtIcon(
                     IconArt.card(cm.card),
                     size: 40,
                     color: over ? c.red : c.ink,
                   ),
-                  const Spacer(),
                   _StatusBadge(
                     text: status,
                     alert: over,
@@ -1550,8 +1561,9 @@ class _MonthPaymentsCard extends StatelessWidget {
                   color: c.ink,
                 ),
               ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
                 children: [
                   if (trailingAction != null) trailingAction!,
                   TextButton(
