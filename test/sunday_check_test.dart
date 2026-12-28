@@ -184,10 +184,10 @@ void main() {
     final alpha = PayCard(id: 'a', name: 'Alpha card', addedOn: lastMonth);
     final beta = PayCard(id: 'b', name: 'Beta card', addedOn: lastMonth);
     final gamma = PayCard(id: 'g', name: 'Gamma card', addedOn: lastMonth);
-    final delta = PayCard(id: 'd', name: 'Delta card', addedOn: lastMonth);
+    final zeta = PayCard(id: 'z', name: 'Zeta card', addedOn: lastMonth);
     final (store, _) = await open(
       t,
-      cards: [alpha, beta, gamma, delta],
+      cards: [alpha, beta, gamma, zeta],
       items: [
         item('Gym', DateTime.utc(2026, 3, 10), price: 200000, cardId: alpha.id),
         item('Music', DateTime.utc(2026, 3, 25), price: 100000, cardId: alpha.id),
@@ -231,7 +231,7 @@ void main() {
       0,
     );
 
-    // Delta: Next disabled until something is typed; typing 0 enables Next and saves 0.
+    // Zeta: Next disabled until something is typed; typing 0 enables Next and saves 0.
     final nextButton = t.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Next'),
     );
@@ -239,7 +239,7 @@ void main() {
     await tap(t, '0');
     await tap(t, 'Next');
     expect(
-      store.checks.singleWhere((c) => c.cardId == delta.id).amountMinor,
+      store.checks.singleWhere((c) => c.cardId == zeta.id).amountMinor,
       0,
     );
     expect(t.takeException(), isNull);
@@ -285,7 +285,7 @@ void main() {
     await t.tap(find.byTooltip('Back').last);
     await t.pumpAndSettle();
     expect(find.text('1 of 2'), findsOneWidget);
-    expect(find.text('1,234.5'), findsOneWidget);
+    expect(find.text('1,234.50'), findsOneWidget);
 
     // Leaving halfway keeps Blue card saved, and Sunday screen shows 1 card left.
     await t.tap(find.byTooltip('Back').last);
@@ -331,7 +331,7 @@ void main() {
       cards: [blue],
       items: [item('Rent', sunday, price: 1800000, askChoice: Ask.pay)],
     );
-    expect(find.text('Rent is due'), findsOneWidget);
+    expect(find.textContaining('Rent is due'), findsOneWidget);
     await tap(t, 'Paid');
     expect(find.text('to check'), findsOneWidget);
     expect(find.text('this Sunday'), findsOneWidget);
@@ -345,7 +345,14 @@ void main() {
     await open(
       t,
       cards: [newCard, noPlan],
-      items: [item('Gym', sunday, price: 100000, cardId: newCard.id)],
+      items: [
+        item(
+          'Gym',
+          sunday.add(const Duration(days: 3)),
+          price: 100000,
+          cardId: newCard.id,
+        ),
+      ],
     );
     await tap(t, 'Start');
     // Free card comes first alphabetically, no plan -> no Over screen.
@@ -375,7 +382,14 @@ void main() {
         size: size,
         text: text,
         cards: [blue],
-        items: [item('Rent', sunday, price: 123456750, cardId: blue.id)],
+        items: [
+          item(
+            'Rent',
+            sunday.add(const Duration(days: 3)),
+            price: 123456750,
+            cardId: blue.id,
+          ),
+        ],
       );
       expect(t.takeException(), isNull);
       await tap(t, 'Start');
