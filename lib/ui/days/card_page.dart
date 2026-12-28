@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import '../../core/billing.dart';
 import '../../core/cards.dart';
+import '../../core/dates.dart';
+import '../../core/money.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
 import '../icon_art.dart';
@@ -11,11 +14,12 @@ import '../theme.dart';
 import 'card_add_expense_page.dart';
 import 'card_expense_page.dart';
 import 'card_form_page.dart';
+import 'check_page.dart';
 import 'parts.dart';
 import 'words.dart';
 
-/// One card: what is on it, what was planned, and its expenses.
-/// Finished in phase 4 with the totals chart and single-card check.
+/// One card: what is on it, what was planned, its totals this month, and its
+/// expenses.
 class CardPage extends StatelessWidget {
   const CardPage({
     super.key,
@@ -59,6 +63,19 @@ class CardPage extends StatelessWidget {
         ),
       );
 
+  Future<void> _changeTotal(BuildContext context, PayCard card) =>
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => CheckPage(
+            store: store,
+            reminders: reminders,
+            today: today,
+            cardIds: [card.id],
+            singleCard: true,
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: store,
@@ -98,9 +115,22 @@ class CardPage extends StatelessWidget {
           onPressed: () => unawaited(_edit(context, card)),
         ),
         bottom: [
-          MainButton(
-            'Add an expense',
-            onPressed: () => unawaited(_addExpense(context, card)),
+          ChoiceRow(
+            children: [
+              MainButton(
+                'Change the total',
+                outline: c.ink,
+                height: 64,
+                size: 18,
+                onPressed: () => unawaited(_changeTotal(context, card)),
+              ),
+              MainButton(
+                'Add an expense',
+                height: 64,
+                size: 18,
+                onPressed: () => unawaited(_addExpense(context, card)),
+              ),
+            ],
           ),
         ],
         children: [
@@ -142,7 +172,43 @@ class CardPage extends StatelessWidget {
               color: cm.overMinor > 0 && cm.hasPlan ? c.red : c.muted,
             ),
           ),
-          const FieldLabel('Paid with this card'),
+          if (cm.firstMonth) ...[
+            const SizedBox(height: 6),
+            Text(
+              'The plan may be low this month, because the card is new.',
+              style: TextStyle(fontSize: 15, height: 1.4, color: c.muted),
+            ),
+          ],
+          if (cm.checks.isNotEmpty) ...[
+            const FieldLabel('Your totals'),
+            _TotalsChart(
+              checks: cm.checks,
+              plannedMinor: cm.plannedMinor,
+              overNewest: cm.overMinor > 0 && cm.hasPlan,
+              currency: currency,
+              today: today,
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.only(top: 22, bottom: 10),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Paid with this card',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Text(
+                  currency.format(cm.plannedMinor),
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
           if (ordered.isEmpty)
             Text(
               'No expenses on this card yet.',
@@ -179,6 +245,102 @@ class CardPage extends StatelessWidget {
       );
     },
   );
+}
+
+class _TotalsChart extends StatelessWidget {
+  const _TotalsChart({
+    required this.checks,
+    required this.plannedMinor,
+    required this.overNewest,
+    required this.currency,
+    required this.today,
+  });
+
+  final List<CardCheck> checks;
+  final int plannedMinor;
+  final bool overNewest;
+  final Currency currency;
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    var peak = plannedMinor;
+    for (final x in checks) {
+      peak = max(peak, x.amountMinor);
+    }
+    if (peak <= 0) peak = 1;
+
+    final bars = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final (i, x) in checks.indexed)
+          () {
+            final newest = i == checks.length - 1;
+            final barColor = newest
+                ? (overNewest ? c.red : c.ink)
+                : c.muted.withValues(alpha: 0.45);
+            final h = max(8.0, 90.0 * (x.amountMinor / peak));
+            final label =
+                '${currency.format(x.amountMinor)} on ${shortDate(x.day, today)}';
+            return Semantics(
+              label: label,
+              excludeSemantics: true,
+              child: Container(
+                width: 82,
+                padding: const EdgeInsets.only(right: 10),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        currency.format(x.amountMinor),
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: newest
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: newest && overNewest ? c.red : c.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      height: h,
+                      decoration: BoxDecoration(
+                        color: barColor,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${x.day.day} ${shortMonth(x.day.month)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 13, color: c.muted),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }(),
+      ],
+    );
+
+    if (checks.length > 5) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        reverse: true,
+        child: bars,
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: bars,
+    );
+  }
 }
 
 class _ExpenseRow extends StatelessWidget {

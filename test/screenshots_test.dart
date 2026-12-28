@@ -22,6 +22,7 @@ import 'package:tickpocket/ui/days/card_expense_page.dart';
 import 'package:tickpocket/ui/days/card_form_page.dart';
 import 'package:tickpocket/ui/days/card_page.dart';
 import 'package:tickpocket/ui/days/check_page.dart';
+import 'package:tickpocket/ui/days/month_page.dart';
 import 'package:tickpocket/ui/days/sunday_page.dart';
 import 'package:tickpocket/ui/editor_page.dart';
 import 'package:tickpocket/ui/shell.dart';
@@ -408,6 +409,44 @@ void main() {
         dark: dark,
       );
       await _save(t, 'all_checked$end');
+    });
+  }
+
+  for (final dark in [false, true]) {
+    testWidgets('month and card chart phase 4, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final wed = DateTime.utc(2026, 12, 23);
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      final green = PayCard(
+        id: AppStore.newId(),
+        name: 'Green card',
+        addedOn: DateTime.utc(2026, 11, 1),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id});
+      await s.saveCard(green, items: {s.items[5].id});
+      await s.check(blue.id, DateTime.utc(2026, 12, 6), 149900);
+      await s.check(blue.id, DateTime.utc(2026, 12, 13), 260000);
+      await s.check(blue.id, DateTime.utc(2026, 12, 20), 390000);
+      await s.check(green.id, DateTime.utc(2026, 12, 20), 11900);
+
+      await show(
+        t,
+        MonthPage(store: s, reminders: Reminders(), today: wed),
+        dark: dark,
+      );
+      await _save(t, 'month$end');
+
+      await show(
+        t,
+        CardPage(store: s, reminders: Reminders(), today: wed, id: blue.id),
+        dark: dark,
+      );
+      await _save(t, 'card_chart$end');
     });
   }
 }

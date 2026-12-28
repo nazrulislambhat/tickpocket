@@ -22,6 +22,7 @@ import 'all_page.dart';
 import 'cancel_page.dart';
 import 'check_page.dart';
 import 'flip_number.dart';
+import 'month_page.dart';
 import 'motion.dart';
 import 'parts.dart';
 import 'pick_page.dart';
@@ -243,6 +244,16 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     ),
   );
 
+  Future<void> _month() => _go(
+    _page(
+      MonthPage(
+        store: widget.store,
+        reminders: widget.reminders,
+        today: widget.today,
+      ),
+    ),
+  );
+
   Future<void> _add() => _go(
     _page(
       PickPage(
@@ -282,7 +293,7 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     );
     if (!mounted) return;
     if (res == 'see_all') {
-      await _all();
+      await _month();
       return;
     }
     setState(() => _refresh(cover: res is Color ? res : null));
@@ -414,7 +425,7 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
                                   onLater: () => unawaited(
                                     widget.store.putOffSunday(widget.today),
                                   ),
-                                  onSeeMonth: _all,
+                                  onSeeMonth: _month,
                                   onSettings: _settings,
                                 )
                               : x == null

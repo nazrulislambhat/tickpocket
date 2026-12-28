@@ -212,6 +212,8 @@ void main() {
       );
       await store.check(blue.id, today, 90000);
       await tap(t, 'See all 3');
+      await t.tap(find.textContaining('due in March').last);
+      await t.pumpAndSettle();
       await tap(t, 'Blue card');
       await tap(t, 'Edit card');
       await tap(t, 'Delete this card');
@@ -400,6 +402,8 @@ void main() {
         ],
       );
       await tap(t, 'See all 2');
+      await t.tap(find.textContaining('due in March').last);
+      await t.pumpAndSettle();
       await tap(t, 'Blue card');
       expect(t.takeException(), isNull);
       await tap(t, 'Add an expense');
