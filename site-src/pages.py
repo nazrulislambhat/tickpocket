@@ -5,7 +5,7 @@ The homepage comes from home.py; this stamps its files, so browsers fetch them a
 import hashlib, pathlib, re
 
 SITE = pathlib.Path(__file__).parent.parent / 'site'
-DATE = '25 December 2026'
+DATE = '28 December 2026'
 MAIL = 'nazrul@tickpocket.com'
 MARK = re.search(r'<symbol id="mark".*?</symbol>', (SITE / 'index.html').read_text(), re.S)[0]
 def stamped(name):
@@ -31,19 +31,20 @@ PRIVACY = f'''
 
 <h2 id="collect">What we keep</h2>
 <h3>Without an account</h3>
-<p>Your items, settings and any pictures you add are saved on your phone. We don’t receive them. If your phone makes its own backups, for example to your Google account, those may include TickPocket’s data. That backup belongs to you and we can’t see it.</p>
+<p>Your items, cards, settings and any pictures you add are saved on your phone. We don’t receive them. If your phone makes its own backups, for example to your Google account, those may include TickPocket’s data. That backup belongs to you and we can’t see it.</p>
 <h3>With an account</h3>
 <ul>
 <li><b>Your account:</b> your email address, and your password in a scrambled form that we can’t read back.</li>
 <li><b>If you sign in with Google:</b> your name, email address, profile picture and Google account ID, as sent by Google. We never see your Google password.</li>
 <li><b>Your items:</b> the name, price, dates, how often it repeats, reminder times, colour, icon or picture, any note you write, and what you answered: keep, cancel, paid or later.</li>
+<li><b>Your cards:</b> the card name and icon you choose, whether to ask about it on Sundays, the date you added it, and the totals you enter.</li>
 <li><b>Your settings:</b> the currency you chose.</li>
 <li><b>Sign-in records:</b> the times you signed in, your IP address, and the type of browser or device. These help keep accounts safe.</li>
 </ul>
 <h3>When you write to us</h3>
 <p>We keep your email address and what you wrote, so we can answer you. Your message passes through the email companies we use.</p>
 <h3>What we don’t collect</h3>
-<p>TickPocket never asks for your bank details, card numbers, contacts, location or messages. It doesn’t connect to your bank or read your email. Please don’t put passwords or card numbers in notes.</p>
+<p>TickPocket never asks for your bank details, card numbers, expiry dates, bank logins, contacts, location or messages. It doesn’t connect to your bank or read your email. Please don’t put passwords or card numbers in notes.</p>
 
 <h2 id="use">How we use it</h2>
 <ul>
@@ -77,7 +78,7 @@ PRIVACY = f'''
 <h2 id="keep">How long we keep it</h2>
 <ul>
 <li>Your account and items stay until you delete them. When you delete an item, it is removed from our database.</li>
-<li>When you delete your account, your profile and all your items and settings are erased from our database straight away.</li>
+<li>When you delete your account, your profile and all your items, cards, totals and settings are erased from our database straight away.</li>
 <li>Security logs, which can include your email address, IP address and sign-in times, may remain after that. So may copies in our providers’ backups, until those expire. We use them only for security and recovery. You can ask us to erase the logs we control.</li>
 <li>We keep emails you send us for as long as we need them to help you.</li>
 </ul>
@@ -181,7 +182,7 @@ DELETE = f'''
 <p>If you can’t sign in, write to {mail('Delete my TickPocket account')} from the email address on your account, with the subject “Delete my TickPocket account”. We’ll delete it within 30 days and tell you when it’s done. We may first check that the account is yours.</p>
 
 <h2 id="erased">What is erased</h2>
-<p>Your account, including your email address and any profile details from Google, and all your items, notes, pictures and settings are erased from our database straight away. This can’t be undone.</p>
+<p>Your account, including your email address and any profile details from Google, and all your items, cards, totals, notes, pictures and settings are erased from our database straight away. This can’t be undone.</p>
 
 <h2 id="remains">What may remain</h2>
 <ul>
@@ -192,10 +193,10 @@ DELETE = f'''
 <p>On other devices where you were signed in, sign out or uninstall TickPocket to remove the copy saved there.</p>
 
 <h2 id="some">Delete only some of it</h2>
-<p>You don’t have to delete your account to remove an item. On a phone, open See all, choose the item, then Change the price or date, then More options, and tap the bin. On a computer, open the item and choose Delete.</p>
+<p>You don’t have to delete your account to remove an item or a card. On a phone, open See all, choose the item, then Change the price or date, then More options, and tap the bin. To remove a card, open it, choose Edit card, and tap Delete this card; you can choose whether to keep or delete the expenses on it. On a computer, open the item or card and choose Delete.</p>
 
 <h2 id="none">If you never made an account</h2>
-<p>Your items are only on your phone. Uninstall TickPocket, or clear its storage in your phone’s settings, to remove them. If your phone makes its own backups, you can delete those in your phone’s backup settings.</p>
+<p>Your items and cards are only on your phone. Uninstall TickPocket, or clear its storage in your phone’s settings, to remove them. If your phone makes its own backups, you can delete those in your phone’s backup settings.</p>
 '''
 
 SUPPORT = f'''

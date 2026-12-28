@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.14.0",
+    "added": [
+      "Cards and Sunday checks: add your credit cards, enter each total on Sundays, and see how it compares with what you planned",
+      "A monthly view with your cards and everything else due this month, matching the total on the list page",
+      "A chart of your totals on each card, with quick ways to add, move or edit expenses on it",
+      "Sunday card reminders on Android, with Start, Later today, and a time you choose",
+      "A Cards tab and Sunday check strip on computers and large tablets"
+    ],
+    "improved": [
+      "Choose which card pays for an item when adding or editing it, once you have added a card"
+    ],
+    "fixed": [],
+    "removed": []
+  },
+  {
     "version": "0.13.0",
     "added": [
       "A completely new look: one payment at a time, with the days left in big numbers",
