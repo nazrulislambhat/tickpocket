@@ -256,6 +256,7 @@ void main() {
 
     await tap(t, 'Edit');
     await tap(t, 'Delete this card');
+    await tap(t, 'Delete');
     expect(store.cards, isEmpty);
     await tap(t, 'Undo');
     expect(store.cards.single.name, 'Navy card');

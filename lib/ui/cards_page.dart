@@ -270,8 +270,6 @@ class CardActions {
 
   /// Says whether the card was deleted.
   Future<bool> edit(BuildContext context, PayCard card) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final accessible = MediaQuery.accessibleNavigationOf(context);
     final res = await openPanel<Object?>(
       context,
       CardFormPage(
@@ -281,14 +279,7 @@ class CardActions {
         existing: card,
       ),
     );
-    if (res is! DeletedCard) return false;
-    showUndoSnack(
-      messenger,
-      message: '${res.name} deleted.',
-      accessible: accessible,
-      onUndo: () => store.putBack(res),
-    );
-    return true;
+    return res is DeletedCard;
   }
 
   Future<void> addExpense(BuildContext context, PayCard card) =>
