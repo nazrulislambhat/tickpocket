@@ -70,7 +70,7 @@ class CardPage extends StatelessWidget {
       final currency = store.currency;
       final byId = <String, int>{};
       for (final p in cm.payments) {
-        byId[p.sub.id] = (byId[p.sub.id] ?? 0) + p.amountMinor;
+        byId[p.sub.id] = (byId[p.sub.id] ?? 0) + p.sub.amountMinor;
       }
       final due = [
         for (final s in cm.items)
