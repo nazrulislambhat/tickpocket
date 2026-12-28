@@ -505,7 +505,19 @@ void main() {
           today: sunday,
         ),
       );
-      await _save(t, 'desktop_calendar_strip$end');
+      await _save(t, 'desktop_dashboard$end');
+
+      await s.setHomeView(HomeView.list);
+      await showWide(
+        AppShell(
+          store: s,
+          session: AppSession(s),
+          reminders: Reminders(),
+          today: sunday,
+        ),
+      );
+      await _save(t, 'desktop_list$end');
+      await s.setHomeView(HomeView.dashboard);
 
       await showWide(
         Scaffold(

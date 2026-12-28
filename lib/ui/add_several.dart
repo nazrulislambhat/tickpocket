@@ -180,17 +180,25 @@ class _AddSeveralState extends State<AddSeveral> {
 
   Future<void> _pickDate(_Pick p) async {
     final t = widget.today;
-    final first = DateTime(t.year, t.month, t.day);
+    final first = DateTime(2000);
+    final last = DateTime(t.year + 20, 12, 31);
+    final today = DateTime(t.year, t.month, t.day);
+    final raw = p.date == null
+        ? today
+        : DateTime(p.date!.year, p.date!.month, p.date!.day);
+    final initial = raw.isBefore(first)
+        ? first
+        : raw.isAfter(last)
+        ? last
+        : raw;
     final d = await showDatePicker(
       context: context,
       helpText: '${p.name}: next payment',
-      initialDate: p.date == null
-          ? first
-          : DateTime(p.date!.year, p.date!.month, p.date!.day),
+      initialDate: initial,
       firstDate: first,
-      lastDate: DateTime(t.year + 20, 12, 31),
+      lastDate: last,
     );
-    if (d != null) setState(() => p.date = dateOnly(d));
+    if (d != null && mounted) setState(() => p.date = dateOnly(d));
   }
 
   Future<void> _save() async {
@@ -230,9 +238,9 @@ class _AddSeveralState extends State<AddSeveral> {
       SnackBar(
         content: Text(
           items.length == 1
-              ? '${items.first.name} is on your calendar.'
-              : '${items.length == 2 ? 'Both' : 'All ${items.length}'} are on '
-                    'your calendar.',
+              ? '${items.first.name} added to TickPocket.'
+              : '${items.length == 2 ? 'Both' : 'All ${items.length}'} added to '
+                    'TickPocket.',
         ),
       ),
     );
@@ -400,8 +408,8 @@ class _AddSeveralState extends State<AddSeveral> {
                     onPressed: _busy || _picked.isEmpty ? null : _save,
                     child: Text(
                       _picked.isEmpty
-                          ? 'Add to my calendar'
-                          : 'Add ${_picked.length} to my calendar',
+                          ? 'Add to TickPocket'
+                          : 'Add ${_picked.length} to TickPocket',
                     ),
                   ),
                 ],

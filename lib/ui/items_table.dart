@@ -26,6 +26,7 @@ class ItemsTable extends StatelessWidget {
     required this.onEdit,
     required this.currency,
     required this.today,
+    this.cardNameOf,
   });
 
   final Widget search;
@@ -39,6 +40,7 @@ class ItemsTable extends StatelessWidget {
   final ValueChanged<Subscription> onEdit;
   final Currency currency;
   final DateTime today;
+  final String? Function(Subscription)? cardNameOf;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +109,7 @@ class ItemsTable extends StatelessWidget {
                           padding: const EdgeInsets.only(bottom: 34),
                           child: _Details(
                             item: selected!,
+                            cardName: cardNameOf?.call(selected!),
                             currency: currency,
                             today: today,
                             onEdit: () => onEdit(selected!),
@@ -202,13 +205,14 @@ class ItemsTable extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: TextStyle(fontSize: 16, fontWeight: weight, color: color ?? c.ink),
     );
+    final cardName = cardNameOf?.call(s);
     return MergeSemantics(
       child: Semantics(
         button: true,
         selected: on,
         child: Material(
           color: on ? c.paper : Colors.transparent,
-          borderRadius: BorderRadius.circular(on ? 16 : 0),
+          borderRadius: BorderRadius.circular(on ? 12 : 0),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => onSelect(s),
@@ -234,7 +238,10 @@ class ItemsTable extends StatelessWidget {
                   '${monthName(day.month)}'
                   '${day.year == today.year ? '' : ' ${day.year}'}',
                 ),
-                text(s.cycle.label, color: c.muted),
+                text(
+                  cardName == null ? s.cycle.label : '${s.cycle.label} · $cardName',
+                  color: c.muted,
+                ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: FitWidth(
@@ -276,11 +283,13 @@ class BigTitle extends StatelessWidget {
 class _Details extends StatelessWidget {
   const _Details({
     required this.item,
+    this.cardName,
     required this.currency,
     required this.today,
     required this.onEdit,
   });
   final Subscription item;
+  final String? cardName;
   final Currency currency;
   final DateTime today;
   final VoidCallback onEdit;
@@ -319,7 +328,10 @@ class _Details extends StatelessWidget {
 
     return Material(
       color: c.paper,
-      borderRadius: BorderRadius.circular(26),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: c.line),
+      ),
       clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(
         key: ValueKey(item.id),
@@ -362,6 +374,17 @@ class _Details extends StatelessWidget {
                   : '$price $_often',
               style: TextStyle(fontSize: 17, color: c.muted),
             ),
+            if (cardName != null)
+              part('Paid with', [
+                Text(
+                  cardName!,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: c.ink,
+                  ),
+                ),
+              ]),
             part(next == null ? 'Was due' : 'Next payment', [
               Text(
                 () {

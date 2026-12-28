@@ -298,10 +298,10 @@ void main() {
     await t.enterText(find.byType(TextField).first, 'Internet');
     await t.enterText(find.byType(TextField).last, '999');
     await tap(t, 'Save');
-    expect(
-      store.items.singleWhere((s) => s.name == 'Internet').cardId,
-      blue.id,
-    );
+    final added = store.items.singleWhere((s) => s.name == 'Internet');
+    expect(added.cardId, blue.id);
+    expect(added.anchor, today);
+    expect(store.month(today).of(blue.id)!.items.any((s) => s.id == added.id), isTrue);
     expect(t.takeException(), isNull);
   });
 

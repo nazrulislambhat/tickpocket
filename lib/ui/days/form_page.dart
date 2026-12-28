@@ -79,14 +79,21 @@ class _FormPageState extends State<FormPage> {
   Future<void> _pickDate() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final today = widget.today;
+    final first = DateTime(2000);
+    final last = DateTime(today.year + 20, 12, 31);
+    final initial = _date.isBefore(first)
+        ? first
+        : _date.isAfter(last)
+        ? last
+        : DateTime(_date.year, _date.month, _date.day);
     final d = await showDatePicker(
       context: context,
       helpText: 'Next payment',
-      initialDate: _date.isBefore(today) ? today : _date,
-      firstDate: today,
-      lastDate: DateTime(today.year + 20, 12, 31),
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
     );
-    if (d != null) setState(() => _date = dateOnly(d));
+    if (d != null && mounted) setState(() => _date = dateOnly(d));
   }
 
   Future<void> _save() async {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/billing.dart';
 import '../../core/cards.dart';
+import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../data/store.dart';
 import '../../services/reminders.dart';
@@ -36,6 +37,8 @@ class CardExpensePage extends StatefulWidget {
 class _CardExpensePageState extends State<CardExpensePage> {
   late TextEditingController _price;
   late BillingCycle _cycle;
+  late DateTime _date;
+  late DateTime _firstDate;
   bool _loaded = false;
   bool _busy = false;
 
@@ -46,6 +49,27 @@ class _CardExpensePageState extends State<CardExpensePage> {
       text: formatEditablePrice(widget.store.currency, s.amountMinor),
     );
     _cycle = s.cycle;
+    _date = s.nextOpen(widget.today) ?? s.anchor;
+    _firstDate = _date;
+  }
+
+  Future<void> _pickDate() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final first = DateTime(2000);
+    final last = DateTime(widget.today.year + 20, 12, 31);
+    final initial = _date.isBefore(first)
+        ? first
+        : _date.isAfter(last)
+        ? last
+        : DateTime(_date.year, _date.month, _date.day);
+    final d = await showDatePicker(
+      context: context,
+      helpText: _cycle == BillingCycle.once ? 'Due on' : 'Next payment',
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
+    );
+    if (d != null && mounted) setState(() => _date = dateOnly(d));
   }
 
   @override
@@ -59,23 +83,22 @@ class _CardExpensePageState extends State<CardExpensePage> {
     if (_busy || minor == null) return;
     _busy = true;
     final navigator = Navigator.of(context);
-    final sameCycle = _cycle == old.cycle;
-    // Changing the price must keep its date, its reminders and any answer.
+    final moved = _date != _firstDate || _cycle != old.cycle;
     final next = Subscription(
       id: old.id,
       name: old.name,
       amountMinor: minor,
       cycle: _cycle,
-      anchor: old.anchor,
+      anchor: moved ? _date : old.anchor,
       color: old.color,
       reminders: old.reminders,
       minuteOfDay: old.minuteOfDay,
       note: old.note,
       logo: old.logo,
       askChoice: old.askChoice,
-      decision: sameCycle ? old.decision : Decision.none,
-      decidedOn: sameCycle ? old.decidedOn : null,
-      askOn: sameCycle ? old.askOn : null,
+      decision: moved ? Decision.none : old.decision,
+      decidedOn: moved ? null : old.decidedOn,
+      askOn: moved ? null : old.askOn,
       cardId: old.cardId,
     );
     await widget.store.save(next);
@@ -255,6 +278,14 @@ class _CardExpensePageState extends State<CardExpensePage> {
                   onTap: () => setState(() => _cycle = cycle),
                 ),
             ],
+          ),
+          FieldLabel(
+            _cycle == BillingCycle.once ? 'Due on' : 'When is the next payment?',
+          ),
+          PickerBox(
+            text: fullDate(_date),
+            icon: Icons.edit_calendar_outlined,
+            onTap: () => unawaited(_pickDate()),
           ),
           const SizedBox(height: 24),
           if (others.isNotEmpty)

@@ -223,8 +223,9 @@ class CardPage extends StatelessWidget {
               _ExpenseRow(
                 item: s,
                 monthAmount: byId[s.id] == null
-                    ? null
+                    ? (s.amountMinor > 0 ? currency.format(s.amountMinor) : null)
                     : currency.format(byId[s.id]!),
+                thisMonth: byId.containsKey(s.id),
                 subtitle: byId[s.id] != null
                     ? priceEvery(s, currency)
                     : switch (s.nextOpen(today)) {
@@ -353,12 +354,14 @@ class _ExpenseRow extends StatelessWidget {
     required this.item,
     required this.subtitle,
     this.monthAmount,
+    this.thisMonth = true,
     required this.onTap,
   });
 
   final Subscription item;
   final String subtitle;
   final String? monthAmount;
+  final bool thisMonth;
   final VoidCallback onTap;
 
   @override
@@ -407,7 +410,7 @@ class _ExpenseRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w500,
-                  color: monthAmount == null ? c.muted : c.ink,
+                  color: monthAmount == null || !thisMonth ? c.muted : c.ink,
                 ),
               ),
             ],

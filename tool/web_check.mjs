@@ -51,14 +51,16 @@ for (const [name, options] of Object.entries({
       await tap(page, "button", "Save"); await page.waitForTimeout(1500); await shot("7-added");
       await tap(page, "button", "Settings"); await shot("8-settings");
     } else {
-      await shot("1-calendar");
-      await page.getByRole("button", { name: "Next month" }).first().click(); await page.waitForTimeout(350); await shot("2-turning"); await page.waitForTimeout(1500); await shot("3-next-month");
-      await tap(page, "button", "Previous month"); await page.waitForTimeout(800);
+      await shot("1-dashboard");
+      await tap(page, "button", "List"); await shot("2-list");
+      await tap(page, "button", "Dashboard"); await shot("3-next-month");
+      await page.getByRole("button", { name: "Next month" }).first().click(); await page.waitForTimeout(400);
+      await tap(page, "button", "Previous month"); await page.waitForTimeout(400);
       await tap(page, "button", "Add"); await shot("4-add");
       await page.getByLabel("Search or type a name").first().click(); await page.keyboard.type("Netflix", { delay: 30 }); await page.waitForTimeout(500);
       await tap(page, "button", "Netflix"); await tap(page, "button", "Clear search"); await tap(page, "button", "Rent"); await shot("5-filled");
       for (const i of [0, 0]) { await page.getByRole("button", { name: /^Next payment$/ }).nth(i).click({ timeout: 15000 }); await page.waitForTimeout(700); await tap(page, "button", "OK"); }
-      await tap(page, "button", "Add 2 to my calendar"); await page.waitForTimeout(800); await shot("6-saved");
+      await tap(page, "button", "Add 2 to TickPocket"); await page.waitForTimeout(800); await shot("6-saved");
       await go("Everything"); await page.waitForTimeout(1000); await shot("7-everything");
       await go("Settings"); await page.waitForTimeout(1000); await shot("8-settings");
     }

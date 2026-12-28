@@ -168,13 +168,20 @@ class _EditorPageState extends State<EditorPage> {
   TimeOfDay get _time => TimeOfDay(hour: _minute ~/ 60, minute: _minute % 60);
 
   Future<void> _pickDate() async {
+    final first = DateTime(2000);
+    final last = DateTime(widget.today.year + 20, 12, 31);
+    final initial = _anchor.isBefore(first)
+        ? first
+        : _anchor.isAfter(last)
+        ? last
+        : DateTime(_anchor.year, _anchor.month, _anchor.day);
     final d = await showDatePicker(
       context: context,
-      initialDate: DateTime(_anchor.year, _anchor.month, _anchor.day),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(widget.today.year + 20, 12, 31),
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
     );
-    if (d != null) setState(() => _anchor = dateOnly(d));
+    if (d != null && mounted) setState(() => _anchor = dateOnly(d));
   }
 
   Future<void> _pickTime() async {

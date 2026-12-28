@@ -37,7 +37,7 @@ class _CardAddExpensePageState extends State<CardAddExpensePage> {
   final _name = TextEditingController();
   final _price = TextEditingController();
   BillingCycle _cycle = BillingCycle.monthly;
-  late DateTime _date = widget.today.add(const Duration(days: 30));
+  late DateTime _date = widget.today;
   bool _showAll = false;
   bool _busy = false;
 
@@ -51,12 +51,19 @@ class _CardAddExpensePageState extends State<CardAddExpensePage> {
   Future<void> _pickDate() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final today = widget.today;
+    final first = DateTime(2000);
+    final last = DateTime(today.year + 20, 12, 31);
+    final initial = _date.isBefore(first)
+        ? first
+        : _date.isAfter(last)
+        ? last
+        : DateTime(_date.year, _date.month, _date.day);
     final d = await showDatePicker(
       context: context,
       helpText: 'Next payment',
-      initialDate: _date.isBefore(today) ? today : _date,
-      firstDate: today,
-      lastDate: DateTime(today.year + 20, 12, 31),
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
     );
     if (d != null && mounted) setState(() => _date = dateOnly(d));
   }
