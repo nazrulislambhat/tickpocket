@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/brands.dart';
+import '../../core/cards.dart';
 import '../../core/things.dart';
 import '../../data/store.dart';
 import '../../services/logos.dart';
 import '../../services/reminders.dart';
 import '../icon_art.dart';
 import '../theme.dart';
+import 'card_form_page.dart';
+import 'card_page.dart';
 import 'form_page.dart';
 import 'parts.dart';
 
@@ -80,6 +83,33 @@ class _PickPageState extends State<PickPage> {
     final reminders = widget.reminders;
     navigator.popUntil((r) => r.isFirst);
     await reminders.askIfNeeded();
+  }
+
+  Future<void> _addCard() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final navigator = Navigator.of(context);
+    final res = await navigator.push<Object?>(
+      MaterialPageRoute(
+        builder: (_) => CardFormPage(
+          store: widget.store,
+          reminders: widget.reminders,
+          today: widget.today,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (res is PayCard) {
+      await navigator.pushReplacement<void, void>(
+        MaterialPageRoute(
+          builder: (_) => CardPage(
+            store: widget.store,
+            reminders: widget.reminders,
+            today: widget.today,
+            id: res.id,
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -162,14 +192,16 @@ class _PickPageState extends State<PickPage> {
       body: CustomScrollView(
         controller: _scroll,
         slivers: [
-          const SliverPadding(
-            padding: EdgeInsets.fromLTRB(24, 10, 24, 0),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  BigTitle('What do you\npay for?'),
-                  FieldLabel('Search, or type your own', top: 18),
+                  const BigTitle('What do you\npay for?'),
+                  const SizedBox(height: 14),
+                  _CardRow(onTap: () => unawaited(_addCard())),
+                  const FieldLabel('Search, or type your own', top: 14),
                 ],
               ),
             ),
@@ -271,6 +303,50 @@ class _Pick extends StatelessWidget {
                 ),
                 child: on ? const Tick(size: 18, color: Colors.white) : null,
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardRow extends StatelessWidget {
+  const _CardRow({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: c.line, width: 1.5),
+              bottom: BorderSide(color: c.line, width: 1.5),
+            ),
+          ),
+          child: Row(
+            children: [
+              ArtIcon(
+                IconArt.of('icon:credit-card', 'Credit card'),
+                size: 28,
+                color: c.ink,
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Add a card',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+                ),
+              ),
+              Icon(Icons.chevron_right, color: c.muted),
             ],
           ),
         ),

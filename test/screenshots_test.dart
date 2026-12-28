@@ -12,9 +12,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tickpocket/auth/auth_pages.dart';
 import 'package:tickpocket/auth/session.dart';
 import 'package:tickpocket/core/billing.dart';
+import 'package:tickpocket/core/cards.dart';
 import 'package:tickpocket/data/store.dart';
 import 'package:tickpocket/services/logos.dart';
 import 'package:tickpocket/services/reminders.dart';
+import 'package:tickpocket/ui/days/card_add_expense_page.dart';
+import 'package:tickpocket/ui/days/card_delete_page.dart';
+import 'package:tickpocket/ui/days/card_expense_page.dart';
+import 'package:tickpocket/ui/days/card_form_page.dart';
+import 'package:tickpocket/ui/days/card_page.dart';
 import 'package:tickpocket/ui/editor_page.dart';
 import 'package:tickpocket/ui/shell.dart';
 import 'package:tickpocket/ui/theme.dart';
@@ -275,4 +281,63 @@ void main() {
     await tap(t, find.text('Use my email'));
     await _save(t, 'sign_in_email');
   });
+
+  for (final dark in [false, true]) {
+    testWidgets('cards phase 2, dark: $dark', (t) async {
+      final end = dark ? '_dark' : '';
+      final s = await store(t, _everyday);
+      final blue = PayCard(
+        id: AppStore.newId(),
+        name: 'Blue card',
+        addedOn: _today.subtract(const Duration(days: 20)),
+      );
+      await s.saveCard(blue, items: {s.items[0].id, s.items[1].id, s.items[5].id});
+
+      await show(
+        t,
+        CardFormPage(store: s, reminders: Reminders(), today: _today),
+        dark: dark,
+      );
+      await _save(t, 'card_form$end');
+
+      await show(
+        t,
+        CardPage(store: s, reminders: Reminders(), today: _today, id: blue.id),
+        dark: dark,
+      );
+      await _save(t, 'card$end');
+
+      await show(
+        t,
+        CardExpensePage(
+          store: s,
+          reminders: Reminders(),
+          today: _today,
+          cardId: blue.id,
+          itemId: s.items[0].id,
+        ),
+        dark: dark,
+      );
+      await _save(t, 'card_expense$end');
+
+      await show(
+        t,
+        CardAddExpensePage(
+          store: s,
+          reminders: Reminders(),
+          today: _today,
+          card: blue,
+        ),
+        dark: dark,
+      );
+      await _save(t, 'card_add_expense$end');
+
+      await show(
+        t,
+        CardDeletePage(store: s, card: blue),
+        dark: dark,
+      );
+      await _save(t, 'card_delete$end');
+    });
+  }
 }

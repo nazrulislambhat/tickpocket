@@ -32,6 +32,7 @@ class ReminderStyle {
     this.lockScreen = true,
     this.hidePrices = false,
     this.usualMinute = 540,
+    this.sundayMinute = 660,
   });
 
   factory ReminderStyle.read(SharedPreferences p) => ReminderStyle(
@@ -42,6 +43,7 @@ class ReminderStyle {
     lockScreen: p.getBool('reminder_lock_screen') ?? true,
     hidePrices: p.getBool('reminder_hide_prices') ?? false,
     usualMinute: p.getInt('reminder_minute') ?? 540,
+    sundayMinute: p.getInt('sunday_minute') ?? 660,
   );
 
   /// Off stops every reminder without touching the items.
@@ -56,6 +58,9 @@ class ReminderStyle {
   /// The time of day new items start with, in minutes after midnight.
   final int usualMinute;
 
+  /// The time of day Sunday card checks ask, in minutes after midnight.
+  final int sundayMinute;
+
   Future<void> write(SharedPreferences p) async {
     await p.setBool('reminders_on', on);
     await p.setString('reminder_tone', tone.name);
@@ -63,6 +68,7 @@ class ReminderStyle {
     await p.setBool('reminder_lock_screen', lockScreen);
     await p.setBool('reminder_hide_prices', hidePrices);
     await p.setInt('reminder_minute', usualMinute);
+    await p.setInt('sunday_minute', sundayMinute);
   }
 
   ReminderStyle copyWith({
@@ -72,6 +78,7 @@ class ReminderStyle {
     bool? lockScreen,
     bool? hidePrices,
     int? usualMinute,
+    int? sundayMinute,
   }) => ReminderStyle(
     on: on ?? this.on,
     tone: tone ?? this.tone,
@@ -79,6 +86,7 @@ class ReminderStyle {
     lockScreen: lockScreen ?? this.lockScreen,
     hidePrices: hidePrices ?? this.hidePrices,
     usualMinute: usualMinute ?? this.usualMinute,
+    sundayMinute: sundayMinute ?? this.sundayMinute,
   );
 
   /// Android fixes a channel's sound and vibration when it is made, so each

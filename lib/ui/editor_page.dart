@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../core/billing.dart';
 import '../core/brands.dart';
+import '../core/cards.dart';
 import '../core/dates.dart';
 import '../core/money.dart';
 import '../core/things.dart';
@@ -70,6 +71,8 @@ class _EditorPageState extends State<EditorPage> {
   late int _minute = _s?.minuteOfDay ?? widget.reminders.style.usualMinute;
   late int _color = _s?.color ?? neutralTile;
   late final Set<int> _reminders = {...?_s?.reminders, if (_s == null) 1440};
+  late String? _cardId = _s?.cardId;
+  bool _allCards = false;
   bool _busy = false;
 
   /// What is saved. Stays automatic until the user picks something.
@@ -218,7 +221,7 @@ class _EditorPageState extends State<EditorPage> {
       decision: same ? _s!.decision : Decision.none,
       decidedOn: same ? _s!.decidedOn : null,
       askOn: same ? _s!.askOn : null,
-      cardId: _s?.cardId,
+      cardId: _cardId,
     );
     // Ask only now, when the reason is obvious.
     if (s.reminders.isNotEmpty) await widget.reminders.askIfNeeded();
@@ -477,6 +480,7 @@ class _EditorPageState extends State<EditorPage> {
                 style: TextStyle(fontSize: 13, color: c.muted),
               ),
             ),
+            if (widget.store.cards.isNotEmpty) ..._cardSection(widget.store.cards),
             const SizedBox(height: 20),
             TextFormField(
               controller: _note,
@@ -490,6 +494,42 @@ class _EditorPageState extends State<EditorPage> {
         ),
       ),
     );
+  }
+
+  List<Widget> _cardSection(List<PayCard> cards) {
+    final visible = _allCards
+        ? cards
+        : [
+            ...cards.take(3),
+            for (final x in cards.skip(3))
+              if (x.id == _cardId) x,
+          ];
+    final rest = cards.length - visible.length;
+    return [
+      const _Heading('What do you pay with?'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          ChoiceChip(
+            label: const Text('Not a card'),
+            selected: _cardId == null,
+            onSelected: (_) => setState(() => _cardId = null),
+          ),
+          for (final card in visible)
+            ChoiceChip(
+              label: Text(card.name),
+              selected: _cardId == card.id,
+              onSelected: (_) => setState(() => _cardId = card.id),
+            ),
+          if (rest > 0)
+            ActionChip(
+              label: Text('$rest more'),
+              onPressed: () => setState(() => _allCards = true),
+            ),
+        ],
+      ),
+    ];
   }
 }
 

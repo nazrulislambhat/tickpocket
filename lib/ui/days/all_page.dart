@@ -9,6 +9,7 @@ import '../../services/reminders.dart';
 import '../icon_art.dart';
 import '../renewal_row.dart' show PriceOf;
 import '../theme.dart';
+import 'card_page.dart';
 import 'one_page.dart';
 import 'parts.dart';
 import 'pick_page.dart';
@@ -87,6 +88,29 @@ class _AllPageState extends State<AllPage> with SingleTickerProviderStateMixin {
             style: const TextStyle(fontSize: 17, height: 1.35),
           ),
           const SizedBox(height: 12),
+          if (widget.store.cards.isNotEmpty) ...[
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final card in widget.store.cards)
+                  Choice(
+                    card.name,
+                    on: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    onTap: () => _open(
+                      CardPage(
+                        store: widget.store,
+                        reminders: widget.reminders,
+                        today: widget.today,
+                        id: card.id,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           ..._notices(),
           const SizedBox(height: 4),
           for (final (i, x) in rows.indexed)

@@ -10,6 +10,7 @@ import '../../services/reminders.dart';
 import '../icon_art.dart';
 import '../theme.dart';
 import 'cancel_page.dart';
+import 'card_page.dart';
 import 'form_page.dart';
 import 'parts.dart';
 import 'words.dart';
@@ -92,6 +93,7 @@ class OnePage extends StatelessWidget {
 
   Widget _page(BuildContext context, Standing x) {
     final c = context.colors, s = x.sub, next = x.next;
+    final card = store.findCard(s.cardId);
     final colour = x.asks ? c.red : c.ink;
     return DaysPage(
       bottom: _actions(context, x),
@@ -153,30 +155,47 @@ class OnePage extends StatelessWidget {
           if (next != null && !s.cancelled)
             (x.days < 0 ? 'Was due' : 'Next payment', shortDate(next, today)),
           ('Status', x.status),
+          if (card != null) ('Card', card.name),
           if (s.note.isNotEmpty) ('Note', s.note),
         ])
           MergeSemantics(
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              decoration: BoxDecoration(
-                border: Border(top: BorderSide(color: c.line, width: 1.5)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, style: const TextStyle(fontSize: 18)),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      value,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
+            child: InkWell(
+              onTap: label == 'Card' && card != null
+                  ? () => unawaited(
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => CardPage(
+                            store: store,
+                            reminders: reminders,
+                            today: today,
+                            id: card.id,
+                          ),
+                        ),
+                      ),
+                    )
+                  : null,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                decoration: BoxDecoration(
+                  border: Border(top: BorderSide(color: c.line, width: 1.5)),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: const TextStyle(fontSize: 18)),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        value,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

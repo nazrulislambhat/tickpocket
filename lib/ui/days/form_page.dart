@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/billing.dart';
+import '../../core/cards.dart';
 import '../../core/dates.dart';
 import '../../core/money.dart';
 import '../../core/things.dart';
@@ -46,13 +46,7 @@ class FormPage extends StatefulWidget {
 class _FormPageState extends State<FormPage> {
   late final _old = widget.existing;
   late final _price = TextEditingController(
-    text: switch (_old?.amountMinor ?? 0) {
-      0 => '',
-      final minor =>
-        widget.store.currency
-            .format(minor)
-            .substring(widget.store.currency.symbol.length),
-    },
+    text: formatEditablePrice(widget.store.currency, _old?.amountMinor ?? 0),
   );
   late BillingCycle _cycle = _old?.cycle ?? BillingCycle.monthly;
   late DateTime _date =
@@ -62,15 +56,9 @@ class _FormPageState extends State<FormPage> {
   late final DateTime _firstDate = _date;
   late Ask _ask = _old?.ask ?? Things.instance.askFor(widget.name);
   late String _logo = _old?.logo ?? widget.logo;
+  late String? _cardId = _old?.cardId;
+  bool _allCards = false;
   bool _busy = false;
-
-  static const _cycles = [
-    (BillingCycle.weekly, 'Week', 10),
-    (BillingCycle.monthly, 'Month', 12),
-    (BillingCycle.quarterly, '3 months', 16),
-    (BillingCycle.yearly, 'Year', 9),
-    (BillingCycle.once, 'Once', 10),
-  ];
 
   @override
   void dispose() {
@@ -126,7 +114,7 @@ class _FormPageState extends State<FormPage> {
       decision: moved ? Decision.none : old.decision,
       decidedOn: moved ? null : old.decidedOn,
       askOn: moved ? null : old.askOn,
-      cardId: old?.cardId,
+      cardId: _cardId,
     );
     await widget.store.save(s);
     navigator.pop(true);
@@ -237,48 +225,17 @@ class _FormPageState extends State<FormPage> {
           ],
         ),
         const FieldLabel('What does it cost?', top: 14),
-        MediaQuery.withNoTextScaling(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(widget.store.currency.symbol, style: _big(c.ink)),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Semantics(
-                  label: 'What does it cost?',
-                  child: TextField(
-                    controller: _price,
-                    autofocus: _old == null,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [_PriceFormat(widget.store.currency)],
-                    onChanged: (_) => setState(() {}),
-                    style: _big(c.ink),
-                    cursorColor: c.accent,
-                    decoration: InputDecoration(
-                      hintText: '0',
-                      hintStyle: _big(c.faint),
-                      filled: false,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        PriceField(
+          controller: _price,
+          currency: widget.store.currency,
+          autofocus: _old == null,
+          onChanged: (_) => setState(() {}),
         ),
-        const SizedBox(height: 6),
-        Container(height: 3, color: c.ink),
         const FieldLabel('How often?'),
         ChoiceRow(
-          shares: [for (final (_, _, share) in _cycles) share],
+          shares: [for (final (_, _, share) in cycleChoices) share],
           children: [
-            for (final (cycle, label, _) in _cycles)
+            for (final (cycle, label, _) in cycleChoices)
               Choice(
                 label,
                 on: _cycle == cycle,
@@ -287,37 +244,10 @@ class _FormPageState extends State<FormPage> {
           ],
         ),
         const FieldLabel('When is the next payment?'),
-        Semantics(
-          button: true,
-          child: Material(
-            color: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
-              side: BorderSide(color: c.ink, width: 2),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: _pickDate,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        fullDate(_date),
-                        style: const TextStyle(fontSize: 19),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Icon(Icons.edit_calendar_outlined, color: c.ink, size: 24),
-                  ],
-                ),
-              ),
-            ),
-          ),
+        PickerBox(
+          text: fullDate(_date),
+          icon: Icons.edit_calendar_outlined,
+          onTap: () => unawaited(_pickDate()),
         ),
         const FieldLabel('What should we ask you?'),
         ChoiceRow(
@@ -333,61 +263,51 @@ class _FormPageState extends State<FormPage> {
               ),
           ],
         ),
+        if (widget.store.cards.isNotEmpty) ..._cardSection(widget.store.cards),
         const SizedBox(height: 12),
         Text(_when, style: const TextStyle(fontSize: 16, height: 1.4)),
       ],
     );
   }
 
-  static TextStyle _big(Color color) => TextStyle(
-    fontFamily: 'Instrument Sans',
-    fontFamilyFallback: const ['Rupee'],
-    fontSize: 60,
-    height: 1.1,
-    fontWeight: FontWeight.w600,
-    letterSpacing: -3,
-    color: color,
-  );
-}
-
-/// Puts the commas in as someone types: 18000 becomes 18,000.
-class _PriceFormat extends TextInputFormatter {
-  const _PriceFormat(this.currency);
-  final Currency currency;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue old,
-    TextEditingValue now,
-  ) {
-    final typed = now.text.replaceAll(RegExp('[^0-9.]'), '');
-    final dot = typed.indexOf('.');
-    var whole = dot < 0 ? typed : typed.substring(0, dot);
-    whole = whole.replaceFirst(RegExp('^0+(?=[0-9])'), '');
-    if (whole.length > 9) return old;
-    var text = whole.isEmpty ? '' : currency.group(whole);
-    if (dot >= 0) {
-      final rest = typed.substring(dot + 1).replaceAll('.', '');
-      text =
-          '${text.isEmpty ? '0' : text}.'
-          '${rest.length > 2 ? rest.substring(0, 2) : rest}';
-    }
-    // Stay after the same digit, wherever the commas went.
-    final end = now.selection.end < 0 ? now.text.length : now.selection.end;
-    final digits = now.text
-        .substring(0, end)
-        .replaceAll(RegExp('[^0-9.]'), '')
-        .length;
-    var at = 0, seen = 0;
-    while (at < text.length && seen < digits) {
-      if (text[at] != ',') seen++;
-      at++;
-    }
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(
-        offset: end == now.text.length ? text.length : at,
+  List<Widget> _cardSection(List<PayCard> cards) {
+    final visible = _allCards
+        ? cards
+        : [
+            ...cards.take(3),
+            for (final x in cards.skip(3))
+              if (x.id == _cardId) x,
+          ];
+    final rest = cards.length - visible.length;
+    return [
+      const FieldLabel('What do you pay with?'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          Choice(
+            'Not a card',
+            on: _cardId == null,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            onTap: () => setState(() => _cardId = null),
+          ),
+          for (final card in visible)
+            Choice(
+              card.name,
+              on: _cardId == card.id,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              onTap: () => setState(() => _cardId = card.id),
+            ),
+        ],
       ),
-    );
+      if (rest > 0)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: LineButton(
+            '$rest more',
+            onPressed: () => setState(() => _allCards = true),
+          ),
+        ),
+    ];
   }
 }

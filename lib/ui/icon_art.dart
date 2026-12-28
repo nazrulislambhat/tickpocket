@@ -3,6 +3,7 @@ import 'package:path_parsing/path_parsing.dart';
 
 import '../core/billing.dart';
 import '../core/brands.dart';
+import '../core/cards.dart';
 import '../core/things.dart';
 import '../services/logos.dart';
 import 'badge.dart' show SvgPathBuilder;
@@ -33,6 +34,15 @@ sealed class IconArt {
   }
 
   factory IconArt.item(Subscription s) => IconArt.of(s.logo, s.name);
+
+  factory IconArt.card(PayCard c) {
+    if (c.logo.isNotEmpty) return IconArt.of(c.logo, c.name);
+    final brand = Logos.instance.brandFor('', c.name);
+    if (brand != null) return IconArt.of('', c.name);
+    final thing = Things.instance.named(c.name) ?? Things.instance.find(c.name);
+    if (thing != null) return ShapeArt.icon(thing.icon);
+    return ShapeArt.icon('credit-card');
+  }
 }
 
 class PhotoArt extends IconArt {
