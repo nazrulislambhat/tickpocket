@@ -5,6 +5,8 @@
 library;
 
 import 'billing.dart';
+import 'dates.dart';
+import 'money.dart';
 
 /// Only a name and an icon. Never a card number, an expiry date or a login.
 class PayCard {
@@ -214,3 +216,113 @@ class MonthPlan {
 
 bool _sameMonth(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month;
+
+/// One scheduled Sunday card-check reminder.
+class SundayReminder {
+  const SundayReminder({
+    required this.fireAt,
+    required this.count,
+    required this.dueMinor,
+    required this.month,
+  });
+
+  /// Wall-clock time in the phone's zone, carried as UTC fields.
+  final DateTime fireAt;
+  final int count;
+  final int dueMinor;
+  final int month;
+}
+
+/// The next [weeks] Sunday card-check reminders after [now], at [minuteOfDay]
+/// (minutes after midnight). Skips Sundays when no card asks, when every card
+/// has already been checked for that week, or when put off until [askOn].
+List<SundayReminder> planSundayReminders({
+  required Iterable<Subscription> items,
+  required Iterable<PayCard> cards,
+  required Iterable<CardCheck> checks,
+  required DateTime now,
+  required int minuteOfDay,
+  DateTime? askOn,
+  int weeks = 8,
+}) {
+  if (!cards.any((c) => c.askSunday)) return const [];
+  final wallNow = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+    now.hour,
+    now.minute,
+    now.second,
+  );
+  final today = dateOnly(now);
+  final firstSunday = today.weekday == DateTime.sunday
+      ? today
+      : sundayOf(today).add(const Duration(days: 7));
+  final out = <SundayReminder>[];
+  for (var w = 0; out.length < weeks && w <= weeks; w++) {
+    final day = firstSunday.add(Duration(days: 7 * w));
+    final fireAt = day.add(Duration(minutes: minuteOfDay));
+    if (!fireAt.isAfter(wallNow)) continue;
+    if (askOn != null && day.isBefore(askOn)) continue;
+    final plan = MonthPlan(
+      items: items,
+      cards: cards,
+      checks: checks,
+      today: day,
+    );
+    final count = plan.toCheck.length;
+    if (count == 0) continue;
+    out.add(
+      SundayReminder(
+        fireAt: fireAt,
+        count: count,
+        dueMinor: plan.dueMinor,
+        month: day.month,
+      ),
+    );
+  }
+  return out;
+}
+
+/// Plans both item reminders and Sunday card reminders within Android's [limit]
+/// without ever dropping Sunday card reminders.
+({List<PlannedReminder> items, List<SundayReminder> sundays})
+planAllReminders({
+  required Iterable<Subscription> items,
+  required Iterable<PayCard> cards,
+  required Iterable<CardCheck> checks,
+  required DateTime now,
+  required int sundayMinute,
+  DateTime? sundayAskOn,
+  int limit = 200,
+  int extraReserved = 0,
+}) {
+  final sundays = planSundayReminders(
+    items: items,
+    cards: cards,
+    checks: checks,
+    now: now,
+    minuteOfDay: sundayMinute,
+    askOn: sundayAskOn,
+  );
+  final itemLimit = (limit - sundays.length - extraReserved).clamp(0, limit);
+  return (
+    items: planReminders(items, now, limit: itemLimit),
+    sundays: sundays,
+  );
+}
+
+(String, String) sundayReminderText({
+  required int count,
+  required int dueMinor,
+  required int month,
+  required Currency currency,
+  required bool hidePrices,
+}) {
+  const title = 'What’s on your cards?';
+  final body = hidePrices
+      ? '$count to check.'
+      : '$count to check. ${currency.format(dueMinor)} due in '
+            '${monthName(month)}.';
+  return (title, body);
+}

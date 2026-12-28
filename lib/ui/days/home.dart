@@ -94,7 +94,11 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     super.initState();
     widget.store.addListener(_onStore);
     widget.reminders.opened.addListener(_onOpened);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onOpened());
+    widget.reminders.cardsOpened.addListener(_onCardsOpened);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _onOpened();
+      _onCardsOpened();
+    });
   }
 
   @override
@@ -110,6 +114,12 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
       old.store.removeListener(_onStore);
       widget.store.addListener(_onStore);
     }
+    if (old.reminders != widget.reminders) {
+      old.reminders.opened.removeListener(_onOpened);
+      old.reminders.cardsOpened.removeListener(_onCardsOpened);
+      widget.reminders.opened.addListener(_onOpened);
+      widget.reminders.cardsOpened.addListener(_onCardsOpened);
+    }
     // The app was left open past midnight.
     if (old.today != widget.today) _onStore();
   }
@@ -118,6 +128,7 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
   void dispose() {
     widget.store.removeListener(_onStore);
     widget.reminders.opened.removeListener(_onOpened);
+    widget.reminders.cardsOpened.removeListener(_onCardsOpened);
     _icon.dispose();
     _lines.dispose();
     _sheet.dispose();
@@ -144,6 +155,15 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     } else {
       _focus = s.id;
       _onStore();
+    }
+  }
+
+  void _onCardsOpened() {
+    if (!mounted || !widget.reminders.cardsOpened.value) return;
+    widget.reminders.cardsOpened.value = false;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (widget.store.month(widget.today).toCheck.isNotEmpty) {
+      unawaited(_startCheck());
     }
   }
 

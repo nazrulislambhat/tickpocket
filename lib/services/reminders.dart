@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../core/billing.dart';
+import '../core/cards.dart';
 import '../core/money.dart';
 import '../core/things.dart';
 import '../ui/badge.dart' show drawLogo;
@@ -21,6 +22,10 @@ const _keep = 'keep';
 const _cancel = 'cancel';
 const _paid = 'paid';
 const _tomorrow = 'tomorrow';
+const _start = 'cards_start';
+const _laterToday = 'cards_later';
+const _sundayBaseId = 200000;
+const _snoozeKey = 'card_snooze_at';
 
 /// A reminder that was tapped, or whose Cancel was pressed.
 typedef Opened = ({String sub, bool cancel});
@@ -36,7 +41,13 @@ class Reminders extends ChangeNotifier {
   final SharedPreferences? _prefs;
   final _plugin = FlutterLocalNotificationsPlugin();
   Future<void> _queue = Future.value();
-  (List<Subscription>, Currency)? _last;
+  (
+    List<Subscription>,
+    Currency,
+    List<PayCard>,
+    List<CardCheck>,
+    DateTime?,
+  )? _last;
 
   /// Whether Android lets the app notify, and on the minute.
   bool allowed = true;
@@ -46,11 +57,24 @@ class Reminders extends ChangeNotifier {
   /// The reminder that opened the app, until a screen takes it.
   final opened = ValueNotifier<Opened?>(null);
 
+  /// A Sunday card-check reminder was tapped (or its Start button pressed).
+  final cardsOpened = ValueNotifier<bool>(false);
+
   void _open(NotificationResponse r) {
     final j = _payload(r);
     if (j == null) return;
-    opened.value = (sub: j['sub'] as String, cancel: r.actionId == _cancel);
+    if (j['kind'] == 'cards') {
+      cardsOpened.value = true;
+      return;
+    }
+    final sub = j['sub'];
+    if (sub is String) {
+      opened.value = (sub: sub, cancel: r.actionId == _cancel);
+    }
   }
+
+  @visibleForTesting
+  void handleOpen(NotificationResponse r) => _open(r);
 
   /// Reminders will really arrive.
   bool get active => allowed && style.on;
@@ -122,8 +146,20 @@ class Reminders extends ChangeNotifier {
     final prefs = _prefs;
     if (prefs != null) await next.write(prefs);
     // Waiting reminders carry their look with them, so make them again.
-    if (_last case (final items, final currency)) {
-      await reschedule(items, currency);
+    if (_last case (
+      final items,
+      final currency,
+      final cards,
+      final checks,
+      final askOn,
+    )) {
+      await reschedule(
+        items,
+        currency,
+        cards: cards,
+        checks: checks,
+        sundayAskOn: askOn,
+      );
     }
     if (newChannel) await _tidyChannels();
   }
@@ -174,24 +210,71 @@ class Reminders extends ChangeNotifier {
       minor > 0 && !style.hidePrices ? currency.format(minor) : '';
 
   /// Replaces everything pending. Calls queue up so two can't interleave.
-  Future<void> reschedule(List<Subscription> items, Currency currency) {
-    _last = (items, currency);
+  Future<void> reschedule(
+    List<Subscription> items,
+    Currency currency, {
+    List<PayCard> cards = const [],
+    List<CardCheck> checks = const [],
+    DateTime? sundayAskOn,
+  }) {
+    _last = (items, currency, cards, checks, sundayAskOn);
     if (kIsWeb) return _queue; // The phone sets off reminders.
-    return _queue = _queue.then((_) => _reschedule(items, currency)).catchError(
-      (Object e) {
-        debugPrint('Could not schedule reminders: $e');
-      },
-    );
+    return _queue = _queue
+        .then(
+          (_) => _reschedule(
+            items,
+            currency,
+            cards: cards,
+            checks: checks,
+            sundayAskOn: sundayAskOn,
+          ),
+        )
+        .catchError((Object e) {
+          debugPrint('Could not schedule reminders: $e');
+        });
   }
 
-  Future<void> _reschedule(List<Subscription> items, Currency currency) async {
+  Future<void> _reschedule(
+    List<Subscription> items,
+    Currency currency, {
+    List<PayCard> cards = const [],
+    List<CardCheck> checks = const [],
+    DateTime? sundayAskOn,
+  }) async {
     final canBeExact = await _android?.canScheduleExactNotifications() ?? false;
 
     await _plugin.cancelAllPendingNotifications();
     if (!style.on) return;
+    final wallNow = _wallNow();
+    var snoozeAt = await _readSnooze();
+    if (snoozeAt != null) {
+      final stillWaiting =
+          snoozeAt.isAfter(wallNow) &&
+          MonthPlan(
+            items: items,
+            cards: cards,
+            checks: checks,
+            today: dateOnly(snoozeAt),
+          ).toCheck.isNotEmpty;
+      if (!stillWaiting) {
+        snoozeAt = null;
+        await _writeSnooze(null);
+      }
+    }
+
+    final planned = planAllReminders(
+      items: items,
+      cards: cards,
+      checks: checks,
+      now: DateTime.now(),
+      sundayMinute: style.sundayMinute,
+      sundayAskOn: sundayAskOn,
+      extraReserved: snoozeAt != null ? 1 : 0,
+    );
+
     final logos = <String, String?>{};
     var id = 1;
-    for (final p in planReminders(items, DateTime.now())) {
+    for (final p in planned.items) {
       final s = p.renewal.sub;
       final price = _price(s.amountMinor, currency);
       final (title, body) = reminderText(
@@ -221,6 +304,66 @@ class Reminders extends ChangeNotifier {
         }),
       );
     }
+
+    var sundayId = _sundayBaseId + 1;
+    for (final s in planned.sundays) {
+      final (title, body) = sundayReminderText(
+        count: s.count,
+        dueMinor: s.dueMinor,
+        month: s.month,
+        currency: currency,
+        hidePrices: style.hidePrices,
+      );
+      await _schedule(
+        _plugin,
+        id: sundayId++,
+        title: title,
+        body: body,
+        at: s.fireAt,
+        exact: canBeExact,
+        details: _cardDetails(style),
+        payload: jsonEncode({
+          'kind': 'cards',
+          'count': s.count,
+          'due': s.dueMinor,
+          'month': s.month,
+          'body': body,
+        }),
+      );
+    }
+
+    if (snoozeAt != null) {
+      final plan = MonthPlan(
+        items: items,
+        cards: cards,
+        checks: checks,
+        today: dateOnly(snoozeAt),
+      );
+      final (title, body) = sundayReminderText(
+        count: plan.toCheck.length,
+        dueMinor: plan.dueMinor,
+        month: snoozeAt.month,
+        currency: currency,
+        hidePrices: style.hidePrices,
+      );
+      await _schedule(
+        _plugin,
+        id: _sundayBaseId + 100,
+        title: title,
+        body: body,
+        at: snoozeAt,
+        exact: canBeExact,
+        details: _cardDetails(style),
+        payload: jsonEncode({
+          'kind': 'cards',
+          'count': plan.toCheck.length,
+          'due': plan.dueMinor,
+          'month': snoozeAt.month,
+          'body': body,
+        }),
+      );
+    }
+
     await _dropOldLogos(items);
   }
 
@@ -270,6 +413,26 @@ class Reminders extends ChangeNotifier {
   }
 }
 
+Future<DateTime?> _readSnooze() async {
+  try {
+    final raw = await SharedPreferencesAsync().getString(_snoozeKey);
+    return raw == null ? null : DateTime.tryParse(raw)?.toUtc();
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _writeSnooze(DateTime? at) async {
+  try {
+    final prefs = SharedPreferencesAsync();
+    if (at == null) {
+      await prefs.remove(_snoozeKey);
+    } else {
+      await prefs.setString(_snoozeKey, at.toIso8601String());
+    }
+  } catch (_) {}
+}
+
 /// Now on this phone's clock, in the same form as [PlannedReminder.fireAt].
 DateTime _wallNow() {
   final n = DateTime.now();
@@ -291,6 +454,31 @@ AndroidNotificationChannel _channelOf(ReminderStyle s) =>
       sound: _soundOf(s.tone),
       enableVibration: s.vibrate,
     );
+
+NotificationDetails _cardDetails(ReminderStyle s) {
+  final channel = _channelOf(s);
+  return NotificationDetails(
+    android: AndroidNotificationDetails(
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.reminder,
+      color: const Color(0xFFC81E25),
+      playSound: channel.playSound,
+      sound: channel.sound,
+      enableVibration: s.vibrate,
+      visibility: s.lockScreen
+          ? NotificationVisibility.public
+          : NotificationVisibility.secret,
+      actions: const [
+        AndroidNotificationAction(_laterToday, 'Later today'),
+        AndroidNotificationAction(_start, 'Start', showsUserInterface: true),
+      ],
+    ),
+  );
+}
 
 NotificationDetails _details(
   ReminderStyle s, {
@@ -377,6 +565,44 @@ Map<String, dynamic>? _payload(NotificationResponse r) {
 Future<void> answerReminder(NotificationResponse r) async {
   final j = _payload(r);
   if (j == null) return;
+  if (j['kind'] == 'cards') {
+    if (r.actionId != _laterToday) return;
+    WidgetsFlutterBinding.ensureInitialized();
+    DartPluginRegistrant.ensureInitialized();
+    final at = _wallNow().add(const Duration(hours: 3));
+    await _writeSnooze(at);
+    final plugin = FlutterLocalNotificationsPlugin();
+    for (final p in await plugin.pendingNotificationRequests()) {
+      final other = _payload(
+        NotificationResponse(
+          notificationResponseType: NotificationResponseType.selectedNotification,
+          payload: p.payload,
+        ),
+      );
+      if (other?['kind'] == 'cards' && p.id == _sundayBaseId + 100) {
+        await plugin.cancel(id: p.id);
+      }
+    }
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    final count = (j['count'] as num?)?.toInt() ?? 1;
+    final body = j['body'] as String? ?? '$count to check.';
+    await _schedule(
+      plugin,
+      id: _sundayBaseId + 100,
+      title: 'What’s on your cards?',
+      body: body,
+      at: at,
+      exact: await android?.canScheduleExactNotifications() ?? false,
+      details: _cardDetails(
+        ReminderStyle.read(await SharedPreferences.getInstance()),
+      ),
+      payload: r.payload,
+    );
+    return;
+  }
   final decision = switch (r.actionId) {
     _keep => Decision.keep,
     _paid => Decision.paid,
@@ -384,9 +610,10 @@ Future<void> answerReminder(NotificationResponse r) async {
     _ => null,
   };
   if (decision == null) return;
+  final sub = j['sub'];
+  if (sub is! String) return;
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  final sub = j['sub'] as String;
   final date = dateOnly(DateTime.parse(j['date'] as String));
   final now = _wallNow();
   final tomorrow = dateOnly(now).add(const Duration(days: 1));
