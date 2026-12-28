@@ -136,7 +136,7 @@ void main() {
         if (size.width < 1100) await tapText(t, 'Continue with 2');
 
         // Nothing is saved until each has a date.
-        await tapText(t, 'Add 2 to my calendar');
+        await tapText(t, 'Add 2 to TickPocket');
         expect(store.items, isEmpty);
         expect(find.text('Choose a date'), findsNWidgets(2));
         for (var i = 0; i < 2; i++) {
@@ -150,7 +150,7 @@ void main() {
         await t.enterText(find.byType(TextFormField).first, '649');
         await tapText(t, 'Monthly');
         await tapText(t, 'Yearly');
-        await tapText(t, 'Add 2 to my calendar');
+        await tapText(t, 'Add 2 to TickPocket');
 
         expect(store.items.map((s) => s.name).toSet(), {
           'Netflix',
@@ -469,7 +469,7 @@ void main() {
         ],
       );
       expect(t.takeException(), isNull);
-      for (final tab in ['Everything', 'Settings', 'Calendar']) {
+      for (final tab in ['Everything', 'Settings', 'Overview']) {
         await t.tap(find.text(tab).last);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: tab);
@@ -485,7 +485,12 @@ void main() {
       expect(t.takeException(), isNull, reason: 'Sound');
       await t.pageBack();
       await t.pumpAndSettle();
-      await t.tap(find.text('Calendar').last);
+      await t.tap(find.text('Overview').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('List').first);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: 'List view');
+      await t.tap(find.text('Dashboard').first);
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Next month'));
       await t.pumpAndSettle();

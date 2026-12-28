@@ -163,6 +163,7 @@ class _AppShellState extends State<AppShell> {
             reminders: widget.reminders,
             today: widget.today,
             onAddSeveral: _addSeveral,
+            onAddCard: () => unawaited(_addCard()),
             onOpenCards: () => _show(_Tab.cards),
           ),
           if (hasCards)

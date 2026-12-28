@@ -13,6 +13,7 @@ import 'package:tickpocket/services/reminders.dart';
 import 'package:tickpocket/ui/cards_page.dart';
 import 'package:tickpocket/ui/days/check_page.dart';
 import 'package:tickpocket/ui/flip_calendar.dart';
+import 'package:tickpocket/ui/home_page.dart';
 import 'package:tickpocket/ui/shell.dart';
 import 'package:tickpocket/ui/theme.dart';
 import 'package:tickpocket/ui/top_nav.dart';
@@ -107,7 +108,8 @@ void main() {
   ) async {
     final store = await open(t, today: wednesday);
     expect(find.text('Cards'), findsNothing);
-    expect(find.text('Calendar'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.byType(FlipCalendar), findsNothing);
 
     await t.tap(find.byTooltip('Add menu'));
     await t.pumpAndSettle();
@@ -122,6 +124,16 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(CardsPage), findsOneWidget);
+
+    // Adding an expense on the card shows up immediately this month.
+    await tap(t, 'Add an expense');
+    await t.enterText(find.byType(TextField).first, 'Coffee');
+    await t.enterText(find.byType(TextField).last, '450');
+    await t.pumpAndSettle();
+    await tap(t, 'Save');
+    expect(store.month(wednesday).of(store.cards.single.id)!.plannedMinor, 45000);
+    expect(find.text('Coffee'), findsWidgets);
+    expect(find.textContaining('450'), findsWidgets);
     expect(t.takeException(), isNull);
   });
 
@@ -130,7 +142,7 @@ void main() {
     Size(1440, 900),
     Size(1920, 1080),
   ]) {
-    testWidgets('strip, check panel with keyboard, and Cards tab at '
+    testWidgets('strip, Dashboard/List toggle, keyboard check, and Cards tab at '
         '${size.width.round()}x${size.height.round()}', (t) async {
       final blue = PayCard(id: 'blue', name: 'Blue card', addedOn: lastMonth);
       final green = PayCard(id: 'green', name: 'Green card', addedOn: lastMonth);
@@ -146,9 +158,18 @@ void main() {
         checks: [CardCheck(cardId: blue.id, day: DateTime.utc(2026, 3, 8), amountMinor: 250000)],
       );
 
-      // Strip appears above calendar without hiding/replacing FlipCalendar.
-      expect(find.byType(FlipCalendar), findsOneWidget);
+      // Editorial dashboard appears (no FlipCalendar), with Dashboard & List toggle.
+      expect(find.byType(FlipCalendar), findsNothing);
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.text('Dashboard'), findsOneWidget);
+      expect(find.text('List'), findsOneWidget);
       expect(find.text('2 cards to check this week'), findsOneWidget);
+
+      await tap(t, 'List');
+      expect(store.homeView, HomeView.list);
+      expect(find.text('Payments in March'), findsOneWidget);
+      await tap(t, 'Dashboard');
+      expect(store.homeView, HomeView.dashboard);
 
       await tap(t, 'Start');
       expect(find.byType(CheckPage), findsOneWidget);
@@ -252,6 +273,28 @@ void main() {
     expect(store.cards, isEmpty);
     await tap(t, 'Undo');
     expect(store.cards.single.name, 'Navy card');
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('changing an existing card expense date updates anchor', (t) async {
+    final blue = PayCard(id: 'blue', name: 'Blue card', addedOn: addedMonday);
+    final store = await open(
+      t,
+      today: wednesday,
+      cards: [blue],
+      items: [item('Gym', DateTime.utc(2026, 3, 20), price: 149900, cardId: blue.id)],
+    );
+    await tap(t, 'Cards');
+    await tap(t, 'Gym');
+    expect(find.text('Friday 20 March 2026'), findsOneWidget);
+    await tap(t, 'Friday 20 March 2026');
+    await tap(t, '10');
+    await tap(t, 'OK');
+    await tap(t, 'Save');
+    expect(
+      store.find(store.items.single.id)!.anchor,
+      DateTime.utc(2026, 3, 10),
+    );
     expect(t.takeException(), isNull);
   });
 }

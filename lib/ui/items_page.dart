@@ -88,15 +88,20 @@ class _ItemsPageState extends State<ItemsPage> {
       String when(DateTime d) =>
           '${d.day} ${monthName(d.month)}'
           '${d.year == widget.today.year ? '' : ' ${d.year}'}';
-      Widget row(Subscription s, DateTime d) => RenewalRow(
-        leading: LogoTile.of(s, size: 42),
-        title: s.name,
-        subtitle: '${when(d)}, ${s.cycle.label.toLowerCase()}',
-        price: widget.store.currency.priceOf(s),
-        muted: s.reminders.isEmpty,
-        height: 68,
-        onTap: () => _edit(s),
-      );
+      Widget row(Subscription s, DateTime d) {
+        final cardName = widget.store.findCard(s.cardId)?.name;
+        return RenewalRow(
+          leading: LogoTile.of(s, size: 42),
+          title: s.name,
+          subtitle:
+              '${when(d)}, ${s.cycle.label.toLowerCase()}'
+              '${cardName == null ? '' : ' · $cardName'}',
+          price: widget.store.currency.priceOf(s),
+          muted: s.reminders.isEmpty,
+          height: 68,
+          onTap: () => _edit(s),
+        );
+      }
       final count = widget.store.items.length;
       final several = Padding(
         padding: const EdgeInsets.only(top: 24),
@@ -150,6 +155,7 @@ class _ItemsPageState extends State<ItemsPage> {
           onEdit: _edit,
           currency: widget.store.currency,
           today: widget.today,
+          cardNameOf: (s) => widget.store.findCard(s.cardId)?.name,
         );
       }
 

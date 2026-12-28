@@ -497,7 +497,10 @@ class _CardDetails extends StatelessWidget {
 
     return Material(
       color: c.paper,
-      borderRadius: BorderRadius.circular(26),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: c.line),
+      ),
       clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(
         key: ValueKey(card.id),
@@ -690,9 +693,11 @@ class _CardDetails extends StatelessWidget {
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                byId[s.id] == null
-                                    ? '—'
-                                    : currency.format(byId[s.id]!),
+                                byId[s.id] != null
+                                    ? currency.format(byId[s.id]!)
+                                    : s.amountMinor > 0
+                                    ? currency.format(s.amountMinor)
+                                    : '—',
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
