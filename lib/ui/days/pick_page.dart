@@ -9,6 +9,7 @@ import '../../core/things.dart';
 import '../../data/store.dart';
 import '../../services/logos.dart';
 import '../../services/reminders.dart';
+import '../cards_page.dart' show CardBlocksPage;
 import '../icon_art.dart';
 import '../theme.dart';
 import 'card_form_page.dart';
@@ -101,12 +102,19 @@ class _PickPageState extends State<PickPage> {
     if (res is PayCard) {
       await navigator.pushReplacement<void, void>(
         MaterialPageRoute(
-          builder: (_) => CardPage(
-            store: widget.store,
-            reminders: widget.reminders,
-            today: widget.today,
-            id: res.id,
-          ),
+          builder: (_) => context.blocks
+              ? CardBlocksPage(
+                  store: widget.store,
+                  reminders: widget.reminders,
+                  today: widget.today,
+                  id: res.id,
+                )
+              : CardPage(
+                  store: widget.store,
+                  reminders: widget.reminders,
+                  today: widget.today,
+                  id: res.id,
+                ),
         ),
       );
     }
@@ -301,7 +309,7 @@ class _Pick extends StatelessWidget {
                   color: on ? c.accent : null,
                   border: Border.all(color: on ? c.accent : c.ink, width: 2.5),
                 ),
-                child: on ? const Tick(size: 18, color: Colors.white) : null,
+                child: on ? Tick(size: 18, color: c.onAccent) : null,
               ),
             ],
           ),

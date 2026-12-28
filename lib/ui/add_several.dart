@@ -31,14 +31,12 @@ Future<void> openAddSeveral(
   required AppStore store,
   required Reminders reminders,
   required DateTime today,
-  bool offered = false,
   VoidCallback? onAddCard,
 }) {
   final page = AddSeveral(
     store: store,
     reminders: reminders,
     today: today,
-    offered: offered,
     onAddCard: onAddCard,
   );
   // Closed only by its own buttons, so a stray tap can't lose what was typed.
@@ -91,12 +89,8 @@ class AddSeveral extends StatefulWidget {
     required this.store,
     required this.reminders,
     required this.today,
-    this.offered = false,
     this.onAddCard,
   });
-
-  /// The app opened this by itself, rather than being asked to.
-  final bool offered;
 
   final AppStore store;
   final Reminders reminders;
@@ -256,8 +250,6 @@ class _AddSeveralState extends State<AddSeveral> {
     child: isRoomy(context) ? _sideBySide(context) : _oneByOne(context),
   );
 
-  String get _closeLabel => widget.offered ? 'Not now' : 'Cancel';
-
   /// Phones: choose first, then fill in.
   Widget _oneByOne(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -271,7 +263,7 @@ class _AddSeveralState extends State<AddSeveral> {
             )
           : null,
       actions: [
-        if (!_details && !widget.offered && widget.onAddCard != null)
+        if (!_details && widget.onAddCard != null)
           TextButton(
             onPressed: () {
               Navigator.pop(context);
@@ -282,7 +274,7 @@ class _AddSeveralState extends State<AddSeveral> {
         if (!_details)
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: TextButton(onPressed: _close, child: Text(_closeLabel)),
+            child: TextButton(onPressed: _close, child: const Text('Cancel')),
           ),
       ],
     ),
@@ -322,7 +314,7 @@ class _AddSeveralState extends State<AddSeveral> {
         Expanded(
           flex: 10,
           child: Material(
-            color: c.paper,
+            color: c.paperBack,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(36, 26, 36, 32),
               child: Column(
@@ -351,7 +343,7 @@ class _AddSeveralState extends State<AddSeveral> {
                         Wrap(
                           spacing: 4,
                           children: [
-                            if (!widget.offered && widget.onAddCard != null)
+                            if (widget.onAddCard != null)
                               TextButton(
                                 onPressed: _busy
                                     ? null
@@ -363,7 +355,7 @@ class _AddSeveralState extends State<AddSeveral> {
                               ),
                             TextButton(
                               onPressed: _busy ? null : _close,
-                              child: Text(_closeLabel),
+                              child: const Text('Cancel'),
                             ),
                           ],
                         ),
@@ -401,10 +393,6 @@ class _AddSeveralState extends State<AddSeveral> {
                   ),
                   const SizedBox(height: 12),
                   FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: c.accent,
-                      foregroundColor: c.onAccent,
-                    ),
                     onPressed: _busy || _picked.isEmpty ? null : _save,
                     child: Text(
                       _picked.isEmpty
@@ -429,7 +417,7 @@ class _AddSeveralState extends State<AddSeveral> {
       button: true,
       selected: on,
       child: Material(
-        color: on ? c.button : c.paper,
+        color: on ? c.button : c.chip,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

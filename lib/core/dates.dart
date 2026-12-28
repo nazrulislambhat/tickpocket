@@ -29,3 +29,16 @@ String dayWord(DateTime day, DateTime today) =>
 
 String fullDate(DateTime d) =>
     '${weekdayNames[d.weekday - 1]} ${d.day} ${monthName(d.month)} ${d.year}';
+
+/// "1st", "2nd", "3rd", "11th".
+String ordinal(int day) {
+  final end = day >= 11 && day <= 13
+      ? 'th'
+      : switch (day % 10) {
+          1 => 'st',
+          2 => 'nd',
+          3 => 'rd',
+          _ => 'th',
+        };
+  return '$day$end';
+}

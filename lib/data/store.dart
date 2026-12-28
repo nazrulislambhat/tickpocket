@@ -12,8 +12,6 @@ import '../core/money.dart';
 import '../services/answers.dart';
 import 'remote.dart';
 
-enum HomeView { dashboard, list }
-
 /// Offline-first store. Every change is saved on the phone first, then sent to
 /// the account. Changes made offline wait in [_dirty] / [_deleted].
 class AppStore extends ChangeNotifier {
@@ -66,19 +64,6 @@ class AppStore extends ChangeNotifier {
   bool get complete => _ready && (_remote == null || _pulled);
   bool _ready = false;
   bool _pulled = false;
-
-  /// Whether this phone or browser has offered to add several things at once.
-  bool get offeredSeveral => _prefs.getBool('offered_several') ?? false;
-  Future<void> markOfferedSeveral() => _prefs.setBool('offered_several', true);
-
-  HomeView get homeView =>
-      HomeView.values.asNameMap()[_prefs.getString('home_view')] ??
-      HomeView.dashboard;
-
-  Future<void> setHomeView(HomeView view) async {
-    await _prefs.setString('home_view', view.name);
-    notifyListeners();
-  }
 
   /// How many saved items couldn't be read, until the person has been told.
   int unreadable = 0;

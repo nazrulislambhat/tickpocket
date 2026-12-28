@@ -50,46 +50,48 @@ class AppColors extends ThemeExtension<AppColors> {
   /// How dark the shadow under the whole calendar is.
   final double lift;
 
+  /// Computers and the web: white pages with blocks of colour. Red is kept for
+  /// what needs someone now, so buttons here are ink.
   static const light = AppColors(
-    background: Color(0xFFFCFAF6),
+    background: Color(0xFFFFFFFF),
     paper: Color(0xFFFFFFFF),
-    paperBack: Color(0xFFF2EFE9),
-    paperEdge: Color(0xFFE3DFD6),
+    paperBack: Color(0xFFF1F2F4),
+    paperEdge: Color(0xFFD9DCDE),
     ink: Color(0xFF17181C),
-    muted: Color(0xFF5F626A),
-    faint: Color(0xFF8B8E96),
-    line: Color(0xFFE3DFD6),
-    chip: Color(0xFFF2EFE9),
+    muted: Color(0xFF5B6066),
+    faint: Color(0xFF8B9197),
+    line: Color(0xFFD9DCDE),
+    chip: Color(0xFFE6E8EA),
     ring: Color(0xFF8E959A),
     button: Color(0xFF17181C),
     onButton: Color(0xFFFFFFFF),
-    accent: Color(0xFFC5161D),
+    accent: Color(0xFF17181C),
     onAccent: Color(0xFFFFFFFF),
     red: Color(0xFFC5161D),
-    paid: Color(0xFF146C43),
+    paid: Color(0xFF0E7A4B),
     shadow: 0.14,
-    stack: Color(0xFFF2EFE9),
-    stackEnd: Color(0xFFE3DFD6),
-    pageBorder: Color(0xFFEFECE5),
+    stack: Color(0xFFF1F2F4),
+    stackEnd: Color(0xFFD9DCDE),
+    pageBorder: Color(0xFFE9EBED),
     lift: 0.14,
   );
 
   static const dark = AppColors(
-    background: Color(0xFF141518),
-    paper: Color(0xFF1D1F24),
-    paperBack: Color(0xFF262930),
-    paperEdge: Color(0xFF2E313A),
-    ink: Color(0xFFF5F3EE),
-    muted: Color(0xFFA7AAB3),
-    faint: Color(0xFF777F86),
-    line: Color(0xFF2E313A),
-    chip: Color(0xFF262930),
+    background: Color(0xFF0F1013),
+    paper: Color(0xFF1A1C20),
+    paperBack: Color(0xFF24262C),
+    paperEdge: Color(0xFF33363D),
+    ink: Color(0xFFFFFFFF),
+    muted: Color(0xFFB4B8BF),
+    faint: Color(0xFF80858D),
+    line: Color(0xFF33363D),
+    chip: Color(0xFF24262C),
     ring: Color(0xFF7E868D),
-    button: Color(0xFFF5F3EE),
-    onButton: Color(0xFF141518),
-    accent: Color(0xFFD2323A),
-    onAccent: Color(0xFFFFFFFF),
-    red: Color(0xFFFF8A84),
+    button: Color(0xFFFFFFFF),
+    onButton: Color(0xFF17181C),
+    accent: Color(0xFFFFFFFF),
+    onAccent: Color(0xFF17181C),
+    red: Color(0xFFFF7A74),
     paid: Color(0xFF6FD3A0),
     shadow: 0.5,
     stack: Color(0xFF1B1D22),
@@ -97,6 +99,36 @@ class AppColors extends ThemeExtension<AppColors> {
     pageBorder: Color(0xFF252830),
     lift: 0.5,
   );
+
+  /// For a page or a heading filled with one colour, where everything on it is
+  /// [on].
+  factory AppColors.filled(Color fill, Color on) {
+    final deep = Color.lerp(fill, Colors.black, 0.22)!;
+    final soft = Color.lerp(fill, on, 0.45)!;
+    return AppColors(
+      background: fill,
+      paper: fill,
+      paperBack: deep,
+      paperEdge: soft,
+      ink: on,
+      muted: on,
+      faint: Color.lerp(fill, on, 0.7)!,
+      line: soft,
+      chip: on == Colors.white ? deep : Color.lerp(fill, Colors.black, 0.1)!,
+      ring: on,
+      button: on,
+      onButton: fill,
+      accent: on,
+      onAccent: fill,
+      red: on,
+      paid: on,
+      shadow: 0.3,
+      stack: deep,
+      stackEnd: deep,
+      pageBorder: deep,
+      lift: 0.3,
+    );
+  }
 
   /// Phones: plain white or black pages, and red that means something.
   static const phoneLight = AppColors(
@@ -157,6 +189,21 @@ class AppColors extends ThemeExtension<AppColors> {
 
 extension AppColorsContext on BuildContext {
   AppColors get colors => Theme.of(this).extension<AppColors>()!;
+
+  /// Whether pages are made of blocks of colour: on computers and on the web.
+  /// The Android app on a phone still shows one payment at a time.
+  bool get blocks => Theme.of(this).extension<_Look>()?.blocks ?? false;
+}
+
+class _Look extends ThemeExtension<_Look> {
+  const _Look({required this.phone, required this.blocks});
+  final bool phone, blocks;
+
+  @override
+  _Look copyWith() => this;
+
+  @override
+  _Look lerp(_Look? other, double t) => other == null || t < 0.5 ? this : other;
 }
 
 const _family = 'Instrument Sans';
@@ -164,14 +211,35 @@ const _family = 'Instrument Sans';
 /// Instrument Sans has no rupee sign, so that one comes from Inter.
 const _fallback = ['Rupee'];
 
-/// Computers and large tablets show the calendar; [phone] is for the rest.
-ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
-  final c = switch ((brightness, phone)) {
-    (Brightness.light, false) => AppColors.light,
-    (Brightness.dark, false) => AppColors.dark,
-    (Brightness.light, true) => AppColors.phoneLight,
-    (Brightness.dark, true) => AppColors.phoneDark,
-  };
+/// [phone] is for small windows. Everything but a phone running the Android app
+/// shows [blocks].
+ThemeData buildTheme(
+  Brightness brightness, {
+  bool phone = false,
+  bool? blocks,
+}) {
+  final look = _Look(phone: phone, blocks: blocks ?? !phone);
+  return _themeOf(
+    switch ((brightness, look.blocks)) {
+      (Brightness.light, true) => AppColors.light,
+      (Brightness.dark, true) => AppColors.dark,
+      (Brightness.light, false) => AppColors.phoneLight,
+      (Brightness.dark, false) => AppColors.phoneDark,
+    },
+    brightness,
+    look,
+  );
+}
+
+/// The theme inside something filled with one colour.
+ThemeData filledTheme(BuildContext context, Color fill, Color on) => _themeOf(
+  AppColors.filled(fill, on),
+  ThemeData.estimateBrightnessForColor(fill),
+  Theme.of(context).extension<_Look>()!,
+);
+
+ThemeData _themeOf(AppColors c, Brightness brightness, _Look look) {
+  final phone = look.phone;
   final scheme =
       ColorScheme.fromSeed(
         seedColor: c.muted,
@@ -198,7 +266,7 @@ ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
   final field = BorderRadius.circular(phone ? 18 : 16);
   final OutlinedBorder pill = phone
       ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(24))
-      : const StadiumBorder();
+      : RoundedRectangleBorder(borderRadius: BorderRadius.circular(18));
   final edge = phone
       ? BorderSide(color: c.ink, width: 2)
       : BorderSide(color: c.line);
@@ -209,7 +277,7 @@ ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
     scaffoldBackgroundColor: c.background,
     fontFamily: _family,
     fontFamilyFallback: _fallback,
-    extensions: [c],
+    extensions: [c, look],
     dividerTheme: DividerThemeData(color: c.line, thickness: 1),
     appBarTheme: AppBarTheme(
       backgroundColor: c.background,
@@ -332,6 +400,17 @@ ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
         (s) => picked(s, c.ink, c.ring),
       ),
     ),
-    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: look.blocks ? c.button : null,
+      actionTextColor: look.blocks ? c.onButton : null,
+      closeIconColor: look.blocks ? c.onButton : null,
+      contentTextStyle: look.blocks
+          ? text(16, FontWeight.w500, c.onButton)
+          : null,
+      shape: look.blocks
+          ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))
+          : null,
+    ),
   );
 }

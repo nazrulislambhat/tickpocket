@@ -54,7 +54,6 @@ void main() {
     bool allowed = false,
     bool broken = false,
     Updater? updater,
-    bool offer = false,
     bool still = false,
   }) async {
     t.view
@@ -87,7 +86,6 @@ void main() {
           reminders: phone,
           today: today,
           updater: updater,
-          offerSeveral: offer,
         ),
       ),
     );
@@ -105,29 +103,20 @@ void main() {
   const computer = Size(1000, 700);
 
   group('adding several at once', () {
-    Subscription item(String name) => Subscription(
-      id: AppStore.newId(),
-      name: name,
-      amountMinor: 100,
-      cycle: BillingCycle.monthly,
-      anchor: today,
-      color: neutralTile,
-    );
-
     for (final (size, text) in const [
       (computer, 1.0),
       (Size(1440, 900), 1.0),
       (Size(1280, 640), 1.3),
     ]) {
-      testWidgets('offered on opening, $size at $text', (t) async {
+      testWidgets('from the button, $size at $text', (t) async {
         final (store, phone) = await open(
           t,
-          offer: true,
           size: size,
           text: text,
         );
         expect(find.text('What do you pay for?'), findsOneWidget);
-        expect(store.offeredSeveral, isTrue);
+        await tapText(t, 'Add a payment');
+        expect(find.text('What do you pay for?'), findsNWidgets(2));
         await tapText(t, 'Netflix');
         await t.enterText(find.byType(TextField).first, 'Newspaper');
         await t.pumpAndSettle();
@@ -162,32 +151,20 @@ void main() {
         expect(yearly.reminders, [10080, 1440]);
         expect(phone.asked, 1);
         expect(find.text('What do you pay for?'), findsNothing);
+        expect(find.bySemanticsLabel(RegExp('still to pay')), findsOne);
         expect(t.takeException(), isNull);
       });
     }
 
-    testWidgets('not now closes it, and it can be opened again', (t) async {
-      final (store, _) = await open(t, offer: true, size: computer);
-      await tapText(t, 'Not now');
-      expect(find.text('What do you pay for?'), findsNothing);
+    testWidgets('leaving adds nothing', (t) async {
+      final (store, _) = await open(t, size: computer);
       await tapText(t, 'Everything');
       await tapText(t, 'Add several at once');
       await tapText(t, 'Rent');
       await tapText(t, 'Cancel');
       await tapText(t, 'Leave');
-      expect(find.text('What do you pay for?'), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
       expect(store.items, isEmpty);
-    });
-
-    testWidgets('someone with a list is left alone', (t) async {
-      final (store, _) = await open(
-        t,
-        offer: true,
-        size: computer,
-        items: [item('One'), item('Two'), item('Three')],
-      );
-      expect(find.text('What do you pay for?'), findsNothing);
-      expect(store.offeredSeveral, isFalse);
     });
   });
 
@@ -469,7 +446,7 @@ void main() {
         ],
       );
       expect(t.takeException(), isNull);
-      for (final tab in ['Everything', 'Settings', 'Overview']) {
+      for (final tab in ['Cards', 'Everything', 'Settings', 'Month']) {
         await t.tap(find.text(tab).last);
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: tab);
@@ -485,17 +462,9 @@ void main() {
       expect(t.takeException(), isNull, reason: 'Sound');
       await t.pageBack();
       await t.pumpAndSettle();
-      await t.tap(find.text('Overview').last);
+      await t.tap(find.text('Month').last);
       await t.pumpAndSettle();
-      await t.tap(find.text('List').first);
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull, reason: 'List view');
-      await t.tap(find.text('Dashboard').first);
-      await t.pumpAndSettle();
-      await t.tap(find.byTooltip('Next month'));
-      await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
-      await t.tap(find.text('Add').first);
+      await t.tap(find.text('Add a payment').first);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     });

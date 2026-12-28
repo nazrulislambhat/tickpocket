@@ -211,8 +211,8 @@ class ItemsTable extends StatelessWidget {
         button: true,
         selected: on,
         child: Material(
-          color: on ? c.paper : Colors.transparent,
-          borderRadius: BorderRadius.circular(on ? 12 : 0),
+          color: on ? c.chip : Colors.transparent,
+          borderRadius: BorderRadius.circular(on ? 18 : 0),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => onSelect(s),
@@ -327,10 +327,9 @@ class _Details extends StatelessWidget {
     );
 
     return Material(
-      color: c.paper,
+      color: c.paperBack,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: c.line),
+        borderRadius: BorderRadius.circular(32),
       ),
       clipBehavior: Clip.antiAlias,
       child: SingleChildScrollView(

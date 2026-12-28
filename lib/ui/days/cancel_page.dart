@@ -10,6 +10,8 @@ import '../../core/money.dart';
 import '../../core/standing.dart';
 import '../../data/store.dart';
 import '../../services/phone.dart';
+import '../../core/blocks.dart';
+import '../blocks/block.dart';
 import '../icon_art.dart';
 import '../theme.dart';
 import 'parts.dart';
@@ -42,7 +44,9 @@ class CancelPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final message = cancelMessage(item);
+    final sheet = context.blocks ? context.hue(BlockHue.yellow) : null;
     return DaysPage(
+      paint: context.hue(BlockHue.ink),
       bottom: [
         MainButton(
           'I’ve cancelled it',
@@ -53,7 +57,7 @@ class CancelPage extends StatelessWidget {
           onPressed: () => Navigator.pop(context),
         ),
       ],
-      children: [
+      head: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -64,9 +68,17 @@ class CancelPage extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            ArtIcon(IconArt.item(item.sub), size: 84, color: c.red),
+            Builder(
+              builder: (context) => ArtIcon(
+                IconArt.item(item.sub),
+                size: 84,
+                color: context.colors.red,
+              ),
+            ),
           ],
         ),
+      ],
+      children: [
         const SizedBox(height: 16),
         const Text(
           'We can’t cancel it for you, but here’s the message to send them.',
@@ -76,7 +88,7 @@ class CancelPage extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
           decoration: BoxDecoration(
-            color: c.chip,
+            color: sheet?.fill ?? c.chip,
             borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(24),
               topRight: Radius.circular(24),
@@ -86,7 +98,7 @@ class CancelPage extends StatelessWidget {
           ),
           child: SelectableText(
             message,
-            style: const TextStyle(fontSize: 19, height: 1.45),
+            style: TextStyle(fontSize: 19, height: 1.45, color: sheet?.on),
           ),
         ),
         const SizedBox(height: 14),
