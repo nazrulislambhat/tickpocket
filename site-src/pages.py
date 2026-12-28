@@ -284,4 +284,4 @@ page('delete-account', 'Delete your account', 'How to delete your TickPocket acc
 page('support', 'Support', 'Help with TickPocket reminders, syncing and accounts.', SUPPORT, dated=False)
 
 home = SITE / 'index.html'
-home.write_text(re.sub(r'/(style\.css|app\.js)(\?v=\w+)?(?=")', lambda m: stamped(m[1]), home.read_text()))
+home.write_text(re.sub(r'/(style\.css|home\.css|app\.js)(\?v=\w+)?(?=")', lambda m: stamped(m[1]), home.read_text()))
