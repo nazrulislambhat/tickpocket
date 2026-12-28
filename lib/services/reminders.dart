@@ -24,7 +24,9 @@ const _paid = 'paid';
 const _tomorrow = 'tomorrow';
 const _start = 'cards_start';
 const _laterToday = 'cards_later';
+const _seeSummary = 'month_summary';
 const _sundayBaseId = 200000;
+const _monthEndBaseId = 300000;
 const _snoozeKey = 'card_snooze_at';
 
 /// A reminder that was tapped, or whose Cancel was pressed.
@@ -60,11 +62,22 @@ class Reminders extends ChangeNotifier {
   /// A Sunday card-check reminder was tapped (or its Start button pressed).
   final cardsOpened = ValueNotifier<bool>(false);
 
+  /// A last-working-day month-end summary reminder was tapped.
+  final summaryOpened = ValueNotifier<DateTime?>(null);
+
   void _open(NotificationResponse r) {
     final j = _payload(r);
     if (j == null) return;
     if (j['kind'] == 'cards') {
       cardsOpened.value = true;
+      return;
+    }
+    if (j['kind'] == 'month_end') {
+      final year = (j['year'] as num?)?.toInt();
+      final month = (j['month'] as num?)?.toInt();
+      if (year != null && month != null) {
+        summaryOpened.value = lastWorkingDay(year, month);
+      }
       return;
     }
     final sub = j['sub'];
@@ -270,6 +283,8 @@ class Reminders extends ChangeNotifier {
       now: DateTime.now(),
       sundayMinute: style.sundayMinute,
       sundayAskOn: sundayAskOn,
+      monthEndOn: style.monthEndOn,
+      monthEndMinute: style.monthEndMinute,
       extraReserved: snoozeAt != null ? 1 : 0,
     );
 
@@ -360,6 +375,33 @@ class Reminders extends ChangeNotifier {
           'count': plan.toCheck.length,
           'due': plan.dueMinor,
           'month': snoozeAt.month,
+          'body': body,
+        }),
+      );
+    }
+
+    var monthEndId = _monthEndBaseId + 1;
+    for (final m in planned.monthEnds) {
+      final (title, body) = monthEndReminderText(
+        m,
+        currency: currency,
+        hidePrices: style.hidePrices,
+      );
+      await _schedule(
+        _plugin,
+        id: monthEndId++,
+        title: title,
+        body: body,
+        at: m.fireAt,
+        exact: canBeExact,
+        details: _monthEndDetails(style, body: body),
+        payload: jsonEncode({
+          'kind': 'month_end',
+          'year': m.year,
+          'month': m.month,
+          'due': m.dueMinor,
+          'bills': m.billsMinor,
+          'cards': m.cardsMinor,
           'body': body,
         }),
       );
@@ -476,6 +518,38 @@ NotificationDetails _cardDetails(ReminderStyle s) {
       actions: const [
         AndroidNotificationAction(_laterToday, 'Later today'),
         AndroidNotificationAction(_start, 'Start', showsUserInterface: true),
+      ],
+    ),
+  );
+}
+
+NotificationDetails _monthEndDetails(
+  ReminderStyle s, {
+  required String body,
+}) {
+  final channel = _channelOf(s);
+  return NotificationDetails(
+    android: AndroidNotificationDetails(
+      channel.id,
+      channel.name,
+      channelDescription: channel.description,
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.reminder,
+      color: const Color(0xFFC81E25),
+      playSound: channel.playSound,
+      sound: channel.sound,
+      enableVibration: s.vibrate,
+      styleInformation: BigTextStyleInformation(body),
+      visibility: s.lockScreen
+          ? NotificationVisibility.public
+          : NotificationVisibility.secret,
+      actions: const [
+        AndroidNotificationAction(
+          _seeSummary,
+          'See summary',
+          showsUserInterface: true,
+        ),
       ],
     ),
   );
