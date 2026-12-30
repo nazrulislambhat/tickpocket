@@ -15,7 +15,7 @@ import 'blocks/panel.dart';
 import 'days/card_add_expense_page.dart';
 import 'days/card_expense_page.dart';
 import 'days/card_form_page.dart';
-import 'days/card_page.dart' show cardPlanStatus;
+import 'days/card_page.dart' show cardPlanStatus, cardStatementLine;
 import 'days/check_page.dart';
 import 'days/parts.dart';
 import 'home_page.dart' show PhoneTop;
@@ -495,6 +495,15 @@ class CardHead extends StatelessWidget {
         weight: FontWeight.w500,
         lines: 3,
       ),
+      if (cardStatementLine(cm) case final line?) ...[
+        const SizedBox(height: 4),
+        BlockText(
+          line,
+          size: fills ? 16 : 15,
+          weight: FontWeight.w500,
+          lines: 2,
+        ),
+      ],
       if (cm.firstMonth) ...[
         const SizedBox(height: 4),
         const BlockText(

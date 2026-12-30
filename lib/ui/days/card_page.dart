@@ -31,6 +31,18 @@ String cardPlanStatus(CardMonth cm, Currency currency) {
       : 'Just as planned (${currency.format(cm.plannedMinor)}).';
 }
 
+/// One-line summary of a card's open statement cycle and due date, or null.
+String? cardStatementLine(CardMonth cm) {
+  final w = cm.statement;
+  if (w == null) return null;
+  final range =
+      'Statement ${w.start.day} ${shortMonth(w.start.month)} – '
+      '${w.close.day} ${shortMonth(w.close.month)}';
+  final due = w.due;
+  if (due == null) return range;
+  return '$range · Due ${due.day} ${shortMonth(due.month)}';
+}
+
 /// One card: what is on it, what was planned, its totals this month, and its
 /// expenses.
 class CardPage extends StatelessWidget {
@@ -176,6 +188,13 @@ class CardPage extends StatelessWidget {
               color: cm.overMinor > 0 && cm.hasPlan ? c.red : c.muted,
             ),
           ),
+          if (cardStatementLine(cm) case final line?) ...[
+            const SizedBox(height: 6),
+            Text(
+              line,
+              style: TextStyle(fontSize: 15, height: 1.4, color: c.muted),
+            ),
+          ],
           if (cm.firstMonth) ...[
             const SizedBox(height: 6),
             Text(
@@ -226,12 +245,20 @@ class CardPage extends StatelessWidget {
                     ? (s.amountMinor > 0 ? currency.format(s.amountMinor) : null)
                     : currency.format(byId[s.id]!),
                 thisMonth: byId.containsKey(s.id),
-                subtitle: byId[s.id] != null
-                    ? priceEvery(s, currency)
-                    : switch (s.nextOpen(today)) {
-                        final next? => 'Next ${shortDate(next, today)}',
-                        null => priceEvery(s, currency),
-                      },
+                subtitle: () {
+                  final nextDate = s.nextOpen(today);
+                  final base = byId[s.id] != null
+                      ? priceEvery(s, currency)
+                      : switch (nextDate) {
+                          final next? => 'Next ${shortDate(next, today)}',
+                          null => priceEvery(s, currency),
+                        };
+                  final due = nextDate == null
+                      ? null
+                      : billDueDateFor(card, nextDate);
+                  if (due == null) return base;
+                  return '$base · ${due.day} ${shortMonth(due.month)} bill';
+                }(),
                 onTap: () => unawaited(
                   Navigator.of(context).push<void>(
                     MaterialPageRoute(

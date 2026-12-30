@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../../core/billing.dart';
 import '../../core/blocks.dart';
 import '../../core/cards.dart';
+import '../../core/dates.dart';
 import '../../data/store.dart';
 import '../../services/logos.dart';
 import '../../services/reminders.dart';
@@ -45,6 +46,8 @@ class _CardFormPageState extends State<CardFormPage> {
   late String _logo = _old?.logo ?? '';
   late bool _askSunday = _old?.askSunday ?? true;
   late int _sundayMinute = widget.reminders.style.sundayMinute;
+  late int? _statementDay = _old?.statementDay;
+  late int? _dueDay = _old?.dueDay;
   final Set<String> _picked = {};
   bool _showAll = false;
   bool _busy = false;
@@ -85,6 +88,56 @@ class _CardFormPageState extends State<CardFormPage> {
     }
   }
 
+  Future<void> _pickDay({
+    required String title,
+    required int? current,
+    required ValueChanged<int?> onPicked,
+  }) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await showModalBottomSheet<int?>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  ListTile(
+                    title: const Text('Not set'),
+                    selected: current == null,
+                    onTap: () => Navigator.pop(sheet, -1),
+                  ),
+                  for (var day = 1; day <= 31; day++)
+                    ListTile(
+                      title: Text(ordinal(day)),
+                      selected: current == day,
+                      onTap: () => Navigator.pop(sheet, day),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => onPicked(picked == -1 ? null : picked));
+  }
+
   Future<void> _toggleItem(Subscription s) async {
     if (_picked.contains(s.id)) {
       setState(() => _picked.remove(s.id));
@@ -114,6 +167,8 @@ class _CardFormPageState extends State<CardFormPage> {
       name: trimmed,
       logo: _logo,
       askSunday: _askSunday,
+      statementDay: _statementDay,
+      dueDay: _statementDay == null ? null : _dueDay,
       addedOn: _old?.addedOn ?? widget.today,
     );
     if (_old == null) {
@@ -162,6 +217,8 @@ class _CardFormPageState extends State<CardFormPage> {
       id: _old?.id ?? '',
       name: trimmed,
       logo: _logo,
+      statementDay: _statementDay,
+      dueDay: _statementDay == null ? null : _dueDay,
       addedOn: _old?.addedOn ?? widget.today,
     );
     final previewArt = IconArt.card(preview);
@@ -349,6 +406,41 @@ class _CardFormPageState extends State<CardFormPage> {
             onTap: () => unawaited(_pickTime()),
           ),
         ],
+        const FieldLabel('Statement closes on'),
+        PickerBox(
+          text: _statementDay == null ? 'Not set' : ordinal(_statementDay!),
+          icon: Icons.event_outlined,
+          onTap: () => unawaited(
+            _pickDay(
+              title: 'Statement closes on',
+              current: _statementDay,
+              onPicked: (d) {
+                _statementDay = d;
+                if (d == null) _dueDay = null;
+              },
+            ),
+          ),
+        ),
+        if (_statementDay != null) ...[
+          const FieldLabel('Bill due on'),
+          PickerBox(
+            text: _dueDay == null ? 'Not set' : ordinal(_dueDay!),
+            icon: Icons.calendar_today_outlined,
+            onTap: () => unawaited(
+              _pickDay(
+                title: 'Bill due on',
+                current: _dueDay,
+                onPicked: (d) => _dueDay = d,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Text(
+          'Optional. Shows which bill each renewal lands on, and reminds you '
+          '3 days before it is due.',
+          style: TextStyle(fontSize: 14, height: 1.4, color: c.muted),
+        ),
       ],
     );
   }

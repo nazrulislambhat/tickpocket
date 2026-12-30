@@ -368,7 +368,7 @@ enum Reminding {
 
 /// What a reminder says: a title and a line under it. [price] is empty when
 /// there is none, or when prices are hidden. [cardName] is included when the
-/// payment is linked to a card.
+/// payment is linked to a card, with optional [billDue] (e.g. "5 May").
 (String, String) reminderText({
   required String name,
   required Reminding kind,
@@ -376,13 +376,17 @@ enum Reminding {
   required DateTime shownOn,
   required String price,
   String? cardName,
+  String? billDue,
 }) {
   final days = dateOnly(date).difference(dateOnly(shownOn)).inDays;
   final day = dayPhrase(date, shownOn);
   final left = days == 1 ? '1 day until' : '$days days until';
+  final dueNote = billDue == null || billDue.trim().isEmpty
+      ? ''
+      : ' (${billDue.trim()} bill)';
   final onCard = cardName == null || cardName.trim().isEmpty
       ? ''
-      : ' on ${cardName.trim()}';
+      : ' on ${cardName.trim()}$dueNote';
   // Short titles: a phone cuts off anything much longer than 25 letters.
   switch (kind) {
     case Reminding.keep:
