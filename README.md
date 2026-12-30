@@ -159,9 +159,9 @@ starts keeping or sending anything new.
 - `branding/`: logos, icons, wallpapers and store pictures
 - `web/` and `webapp/`: the same app for browsers, built by Vercel for
   app.tickpocket.com.
-- `site/`: the website, as Vercel serves it. `site-src/home.py` writes the
-  homepage and `site-src/pages.py` the policy and help pages. Run both, in that
-  order, after a change to either or to `style.css` or `home.css`.
+- `website/`: the marketing website (`tickpocket.com`), built with React and
+  Vite and deployed by Vercel (`website/dist`). Run `npm run dev --prefix website`
+  locally or `npm run build --prefix website` for production.
 - The project URL and publishable key are in `lib/core/config.dart`. Both are
   public by design. Never commit the secret or service-role key.
 - The database lives in `supabase/migrations/`.
