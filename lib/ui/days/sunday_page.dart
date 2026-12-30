@@ -182,18 +182,26 @@ class _SundayViewState extends State<SundayView>
   Widget _top(String month) => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      if (widget.onSettings != null)
-        IconButton(
-          tooltip: 'Settings',
-          onPressed: widget.onSettings,
-          icon: const BrandMark(size: 36, color: Colors.white),
-        )
-      else
-        const SizedBox(width: 48),
-      LineButton(
-        'See $month',
-        color: Colors.white,
-        onPressed: widget.onSeeMonth,
+      const SizedBox(
+        width: 48,
+        height: 48,
+        child: Center(child: BrandMark(size: 36, color: Colors.white)),
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          LineButton(
+            'See $month',
+            color: Colors.white,
+            onPressed: widget.onSeeMonth,
+          ),
+          if (widget.onSettings != null)
+            IconButton(
+              tooltip: 'Settings',
+              onPressed: widget.onSettings,
+              icon: const Icon(Icons.settings_outlined, color: Colors.white),
+            ),
+        ],
       ),
     ],
   );
