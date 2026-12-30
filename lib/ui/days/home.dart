@@ -544,16 +544,18 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
   Widget _top(Color fg) => Row(
     mainAxisAlignment: MainAxisAlignment.spaceBetween,
     children: [
-      IconButton(
-        tooltip: 'Settings',
-        onPressed: _settings,
-        icon: ScaleTransition(
-          scale: TweenSequence([
-            TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.22), weight: 1),
-            TweenSequenceItem(tween: Tween(begin: 1.22, end: 0.96), weight: 1),
-            TweenSequenceItem(tween: Tween(begin: 0.96, end: 1.0), weight: 1),
-          ]).animate(_pocket),
-          child: BrandMark(key: _pocketKey, size: 36, color: fg),
+      SizedBox(
+        width: 48,
+        height: 48,
+        child: Center(
+          child: ScaleTransition(
+            scale: TweenSequence([
+              TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.22), weight: 1),
+              TweenSequenceItem(tween: Tween(begin: 1.22, end: 0.96), weight: 1),
+              TweenSequenceItem(tween: Tween(begin: 0.96, end: 1.0), weight: 1),
+            ]).animate(_pocket),
+            child: BrandMark(key: _pocketKey, size: 36, color: fg),
+          ),
         ),
       ),
       Row(
@@ -569,6 +571,11 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
             'See all ${_board!.live.length}',
             onPressed: _all,
             color: fg,
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: _settings,
+            icon: Icon(Icons.settings_outlined, color: fg),
           ),
         ],
       ),
@@ -746,16 +753,19 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Transform.translate(
-                    offset: const Offset(-12, 0),
-                    child: IconButton(
-                      tooltip: 'Settings',
-                      onPressed: _settings,
-                      icon: BrandMark(size: 36, color: fg),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    BrandMark(size: 36, color: fg),
+                    Transform.translate(
+                      offset: const Offset(12, 0),
+                      child: IconButton(
+                        tooltip: 'Settings',
+                        onPressed: _settings,
+                        icon: Icon(Icons.settings_outlined, color: fg),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

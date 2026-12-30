@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.15.0",
+    "added": [
+      "Card statement cycles: add optional close and due days to each card so renewals show which bill they land on, with bill-due reminders",
+      "Last working day summary reminder showing your month's bills, direct debits, and cards",
+      "A clear Settings icon on the home, empty, and Sunday check screens on Android"
+    ],
+    "improved": [
+      "Reminders now name which card pays for a renewal, or mark it as a direct debit",
+      "Refreshed framed layout and tactile block animations on wide screens and the web app"
+    ],
+    "fixed": [],
+    "removed": []
+  },
+  {
     "version": "0.14.0",
     "added": [
       "Cards and Sunday checks: add your credit cards, enter each total on Sundays, and see how it compares with what you planned",
