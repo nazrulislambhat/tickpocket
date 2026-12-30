@@ -11,6 +11,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../core/billing.dart';
 import '../core/cards.dart';
+import '../core/dates.dart';
 import '../core/money.dart';
 import '../core/things.dart';
 import '../ui/badge.dart' show drawLogo;
@@ -27,6 +28,7 @@ const _laterToday = 'cards_later';
 const _seeSummary = 'month_summary';
 const _sundayBaseId = 200000;
 const _monthEndBaseId = 300000;
+const _cardDueBaseId = 400000;
 const _snoozeKey = 'card_snooze_at';
 
 /// A reminder that was tapped, or whose Cancel was pressed.
@@ -65,11 +67,19 @@ class Reminders extends ChangeNotifier {
   /// A last-working-day month-end summary reminder was tapped.
   final summaryOpened = ValueNotifier<DateTime?>(null);
 
+  /// A card bill-due reminder was tapped (carries the card id).
+  final cardDueOpened = ValueNotifier<String?>(null);
+
   void _open(NotificationResponse r) {
     final j = _payload(r);
     if (j == null) return;
     if (j['kind'] == 'cards') {
       cardsOpened.value = true;
+      return;
+    }
+    if (j['kind'] == 'card_due') {
+      final cardId = j['cardId'];
+      if (cardId is String) cardDueOpened.value = cardId;
       return;
     }
     if (j['kind'] == 'month_end') {
@@ -288,13 +298,20 @@ class Reminders extends ChangeNotifier {
       extraReserved: snoozeAt != null ? 1 : 0,
     );
 
-    final cardNames = {for (final c in cards) c.id: c.name};
+    final cardsById = {for (final c in cards) c.id: c};
     final logos = <String, String?>{};
     var id = 1;
     for (final p in planned.items) {
       final s = p.renewal.sub;
       final price = _price(s.amountMinor, currency);
-      final cardName = cardNames[s.cardId];
+      final card = cardsById[s.cardId];
+      final cardName = card?.name;
+      final billDueDate = card == null
+          ? null
+          : billDueDateFor(card, p.renewal.date);
+      final billDue = billDueDate == null
+          ? null
+          : '${billDueDate.day} ${shortMonth(billDueDate.month)}';
       final (title, body) = reminderText(
         name: s.name,
         kind: p.kind,
@@ -302,6 +319,7 @@ class Reminders extends ChangeNotifier {
         shownOn: p.fireAt,
         price: price,
         cardName: cardName,
+        billDue: billDue,
       );
       final logo = logos[s.id] ??= await _logoFile(s.name, s);
       await _schedule(
@@ -321,6 +339,7 @@ class Reminders extends ChangeNotifier {
           'minute': s.minuteOfDay,
           'logo': logo,
           if (cardName != null) 'card': cardName,
+          if (billDue != null) 'billDue': billDue,
         }),
       );
     }
@@ -406,6 +425,32 @@ class Reminders extends ChangeNotifier {
           'due': m.dueMinor,
           'bills': m.billsMinor,
           'cards': m.cardsMinor,
+          'body': body,
+        }),
+      );
+    }
+
+    var cardDueId = _cardDueBaseId + 1;
+    for (final d in planned.cardDues) {
+      final (title, body) = cardDueReminderText(
+        d,
+        currency: currency,
+        hidePrices: style.hidePrices,
+        shownOn: d.fireAt,
+      );
+      await _schedule(
+        _plugin,
+        id: cardDueId++,
+        title: title,
+        body: body,
+        at: d.fireAt,
+        exact: canBeExact,
+        details: _monthEndDetails(style, body: body),
+        payload: jsonEncode({
+          'kind': 'card_due',
+          'cardId': d.cardId,
+          'due': isoDate(d.dueDate),
+          'amount': d.amountMinor,
           'body': body,
         }),
       );
@@ -724,6 +769,7 @@ Future<void> answerReminder(NotificationResponse r) async {
     shownOn: at,
     price: j['price'] as String,
     cardName: j['card'] as String?,
+    billDue: j['billDue'] as String?,
   );
   final android = plugin
       .resolvePlatformSpecificImplementation<

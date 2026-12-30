@@ -16,6 +16,8 @@ class PayCard {
     required this.addedOn,
     this.logo = '',
     this.askSunday = true,
+    this.statementDay,
+    this.dueDay,
     this.editedAt,
   });
 
@@ -27,6 +29,15 @@ class PayCard {
 
   /// Whether to ask for its total every Sunday.
   final bool askSunday;
+
+  /// Optional day of month (1..31) when the card statement closes.
+  final int? statementDay;
+
+  /// Optional day of month (1..31) when the card bill is due.
+  final int? dueDay;
+
+  bool get hasCycle => statementDay != null;
+
   final DateTime addedOn;
   final DateTime? editedAt;
 
@@ -42,6 +53,8 @@ class PayCard {
     'name': name,
     'logo': logo,
     'ask_sunday': askSunday,
+    'statement_day': statementDay,
+    'due_day': dueDay,
     'added_on': isoDate(addedOn),
     if (editedAt case final at?) 'edited_at': at.toIso8601String(),
   };
@@ -51,6 +64,8 @@ class PayCard {
     name: j['name'] as String,
     logo: j['logo'] as String? ?? '',
     askSunday: j['ask_sunday'] as bool? ?? true,
+    statementDay: (j['statement_day'] as num?)?.toInt(),
+    dueDay: (j['due_day'] as num?)?.toInt(),
     addedOn: dateOnly(DateTime.parse(j['added_on'] as String)),
     editedAt: DateTime.tryParse(j['edited_at'] as String? ?? '')?.toUtc(),
   );
@@ -156,6 +171,87 @@ class CardMonth {
 
   /// Whether to show the red "over" screen.
   bool get warns => hasPlan && overMinor > 0 && !firstMonth;
+
+  /// Open statement cycle containing [today], or `null` when unset.
+  late final StatementWindow? statement = statementWindowOf(card, today);
+
+  /// Payments landing in the current open statement cycle.
+  late final List<Renewal> statementPayments = switch (statement) {
+    final w? => renewalsBetween(items, w.start, w.close),
+    null => const [],
+  };
+
+  /// Planned spend in the current open statement cycle.
+  late final int statementPlannedMinor = sumMinor(statementPayments);
+}
+
+/// Clamps [day] into the valid range for [year]-[month].
+DateTime clampedDay(int year, int month, int day) {
+  final last = DateTime.utc(year, month + 1, 0).day;
+  return DateTime.utc(year, month, day.clamp(1, last));
+}
+
+/// One inclusive billing statement cycle and its optional bill due date.
+class StatementWindow {
+  const StatementWindow({
+    required this.start,
+    required this.close,
+    this.due,
+  });
+
+  final DateTime start;
+  final DateTime close;
+  final DateTime? due;
+}
+
+/// The statement window containing [day] for [card], or `null` when no
+/// [PayCard.statementDay] is configured.
+StatementWindow? statementWindowOf(PayCard card, DateTime day) {
+  final closeDay = card.statementDay;
+  if (closeDay == null) return null;
+  final d = dateOnly(day);
+  final thisClose = clampedDay(d.year, d.month, closeDay);
+  final DateTime prevClose;
+  final DateTime close;
+  if (d.isAfter(thisClose)) {
+    prevClose = thisClose;
+    close = clampedDay(d.year, d.month + 1, closeDay);
+  } else {
+    prevClose = clampedDay(d.year, d.month - 1, closeDay);
+    close = thisClose;
+  }
+  final dueDay = card.dueDay;
+  final DateTime? due;
+  if (dueDay == null) {
+    due = null;
+  } else if (dueDay <= closeDay) {
+    // e.g. closes 20th, due 5th -> due date falls in the next month.
+    due = clampedDay(close.year, close.month + 1, dueDay);
+  } else {
+    due = clampedDay(close.year, close.month, dueDay);
+  }
+  return StatementWindow(
+    start: prevClose.add(const Duration(days: 1)),
+    close: close,
+    due: due,
+  );
+}
+
+/// The card bill due date that a charge on [chargeDay] lands on.
+DateTime? billDueDateFor(PayCard card, DateTime chargeDay) =>
+    statementWindowOf(card, chargeDay)?.due;
+
+/// All renewals across [items] occurring between [start] and [end], inclusive.
+List<Renewal> renewalsBetween(
+  Iterable<Subscription> items,
+  DateTime start,
+  DateTime end,
+) {
+  final out = <Renewal>[
+    for (final s in items)
+      for (final d in s.occurrences(start, end)) Renewal(s, d),
+  ]..sort((a, b) => a.date.compareTo(b.date));
+  return out;
 }
 
 /// Everything due in the month of [today], with each payment counted once.
@@ -370,13 +466,124 @@ List<MonthEndReminder> planMonthEndReminders({
   return out;
 }
 
-/// Plans item reminders, weekly Sunday card reminders, and last-working-day
-/// month-end summary reminders within Android's [limit] without ever dropping
-/// Sunday or month-end reminders.
+/// One scheduled bill-due reminder 3 days before a card's statement due date.
+class CardDueReminder {
+  const CardDueReminder({
+    required this.fireAt,
+    required this.cardId,
+    required this.cardName,
+    required this.dueDate,
+    required this.amountMinor,
+  });
+
+  /// Wall-clock time in the phone's zone, carried as UTC fields.
+  final DateTime fireAt;
+  final String cardId;
+  final String cardName;
+  final DateTime dueDate;
+  final int amountMinor;
+}
+
+/// Plans bill-due reminders ([daysBefore] days before each due date) for cards
+/// that have both [PayCard.statementDay] and [PayCard.dueDay] set.
+List<CardDueReminder> planCardDueReminders({
+  required Iterable<Subscription> items,
+  required Iterable<PayCard> cards,
+  required Iterable<CardCheck> checks,
+  required DateTime now,
+  int daysBefore = 3,
+  int minuteOfDay = 600,
+  int months = 3,
+}) {
+  final wallNow = DateTime.utc(
+    now.year,
+    now.month,
+    now.day,
+    now.hour,
+    now.minute,
+    now.second,
+  );
+  final today = dateOnly(now);
+  final allChecks = checks.toList();
+  final out = <CardDueReminder>[];
+  for (final card in cards) {
+    if (card.statementDay == null || card.dueDay == null) continue;
+    final cardItems = [
+      for (final s in items)
+        if (s.cardId == card.id) s,
+    ];
+    var probe = today;
+    var count = 0;
+    for (var i = 0; count < months && i < months + 2; i++) {
+      final w = statementWindowOf(card, probe);
+      if (w == null || w.due == null) break;
+      final due = w.due!;
+      final fireAt = due
+          .subtract(Duration(days: daysBefore))
+          .add(Duration(minutes: minuteOfDay));
+      if (fireAt.isAfter(wallNow)) {
+        final payments = renewalsBetween(cardItems, w.start, w.close);
+        final windowChecks = [
+          for (final c in allChecks)
+            if (c.cardId == card.id &&
+                !c.day.isBefore(w.start) &&
+                !c.day.isAfter(w.close))
+              c,
+        ]..sort((a, b) => a.day.compareTo(b.day));
+        final lastCheck = windowChecks.lastOrNull;
+        final amount = switch (lastCheck) {
+          null => sumMinor(payments),
+          final c =>
+            c.amountMinor +
+                sumMinor(payments.where((p) => p.date.isAfter(c.day))),
+        };
+        if (amount > 0) {
+          out.add(
+            CardDueReminder(
+              fireAt: fireAt,
+              cardId: card.id,
+              cardName: card.name,
+              dueDate: due,
+              amountMinor: amount,
+            ),
+          );
+          count++;
+        }
+      }
+      probe = w.close.add(const Duration(days: 1));
+    }
+  }
+  out.sort((a, b) => a.fireAt.compareTo(b.fireAt));
+  return out;
+}
+
+(String, String) cardDueReminderText(
+  CardDueReminder r, {
+  required Currency currency,
+  required bool hidePrices,
+  required DateTime shownOn,
+}) {
+  final days = dateOnly(r.dueDate).difference(dateOnly(shownOn)).inDays;
+  final title = days <= 0
+      ? '${r.cardName} bill due today'
+      : days == 1
+      ? '${r.cardName} bill due tomorrow'
+      : '${r.cardName} bill due in $days days';
+  final dueLabel = '${r.dueDate.day} ${monthName(r.dueDate.month)}';
+  final body = hidePrices
+      ? 'Due on $dueLabel. Paid it?'
+      : '${currency.format(r.amountMinor)} due on $dueLabel. Paid it?';
+  return (title, body);
+}
+
+/// Plans item reminders, weekly Sunday card reminders, last-working-day
+/// month-end summary reminders, and card bill-due reminders within Android's
+/// [limit] without dropping Sunday, month-end, or card-due reminders.
 ({
   List<PlannedReminder> items,
   List<SundayReminder> sundays,
   List<MonthEndReminder> monthEnds,
+  List<CardDueReminder> cardDues,
 })
 planAllReminders({
   required Iterable<Subscription> items,
@@ -387,6 +594,7 @@ planAllReminders({
   DateTime? sundayAskOn,
   bool monthEndOn = false,
   int monthEndMinute = 1080,
+  bool cardDueOn = true,
   int limit = 200,
   int extraReserved = 0,
 }) {
@@ -407,12 +615,22 @@ planAllReminders({
           minuteOfDay: monthEndMinute,
         )
       : const <MonthEndReminder>[];
-  final reserved = sundays.length + monthEnds.length + extraReserved;
+  final cardDues = cardDueOn
+      ? planCardDueReminders(
+          items: items,
+          cards: cards,
+          checks: checks,
+          now: now,
+        )
+      : const <CardDueReminder>[];
+  final reserved =
+      sundays.length + monthEnds.length + cardDues.length + extraReserved;
   final itemLimit = (limit - reserved).clamp(0, limit);
   return (
     items: planReminders(items, now, limit: itemLimit),
     sundays: sundays,
     monthEnds: monthEnds,
+    cardDues: cardDues,
   );
 }
 

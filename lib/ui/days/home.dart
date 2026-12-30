@@ -20,6 +20,7 @@ import '../theme.dart';
 import '../update_sheet.dart';
 import 'all_page.dart';
 import 'cancel_page.dart';
+import 'card_page.dart';
 import 'check_page.dart';
 import 'flip_number.dart';
 import 'month_page.dart';
@@ -96,10 +97,12 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     widget.reminders.opened.addListener(_onOpened);
     widget.reminders.cardsOpened.addListener(_onCardsOpened);
     widget.reminders.summaryOpened.addListener(_onSummaryOpened);
+    widget.reminders.cardDueOpened.addListener(_onCardDueOpened);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onOpened();
       _onCardsOpened();
       _onSummaryOpened();
+      _onCardDueOpened();
     });
   }
 
@@ -120,9 +123,11 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
       old.reminders.opened.removeListener(_onOpened);
       old.reminders.cardsOpened.removeListener(_onCardsOpened);
       old.reminders.summaryOpened.removeListener(_onSummaryOpened);
+      old.reminders.cardDueOpened.removeListener(_onCardDueOpened);
       widget.reminders.opened.addListener(_onOpened);
       widget.reminders.cardsOpened.addListener(_onCardsOpened);
       widget.reminders.summaryOpened.addListener(_onSummaryOpened);
+      widget.reminders.cardDueOpened.addListener(_onCardDueOpened);
     }
     // The app was left open past midnight.
     if (old.today != widget.today) _onStore();
@@ -134,6 +139,7 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
     widget.reminders.opened.removeListener(_onOpened);
     widget.reminders.cardsOpened.removeListener(_onCardsOpened);
     widget.reminders.summaryOpened.removeListener(_onSummaryOpened);
+    widget.reminders.cardDueOpened.removeListener(_onCardDueOpened);
     _icon.dispose();
     _lines.dispose();
     _sheet.dispose();
@@ -185,6 +191,27 @@ class _DaysHomeState extends State<DaysHome> with TickerProviderStateMixin {
             store: widget.store,
             reminders: widget.reminders,
             today: day,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _onCardDueOpened() {
+    final cardId = widget.reminders.cardDueOpened.value;
+    if (!mounted || cardId == null) return;
+    widget.reminders.cardDueOpened.value = null;
+    if (widget.store.findCard(cardId) == null) return;
+    final navigator = Navigator.of(context);
+    navigator.popUntil((r) => r.isFirst);
+    unawaited(
+      navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => CardPage(
+            store: widget.store,
+            reminders: widget.reminders,
+            today: widget.today,
+            id: cardId,
           ),
         ),
       ),
