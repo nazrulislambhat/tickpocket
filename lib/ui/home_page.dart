@@ -407,15 +407,31 @@ class _HomePageState extends State<HomePage> {
     final roomy = isRoomy(context);
     final grow = context.textGrowth;
     // Fills the window when it can, so the page is seen in one go.
-    final free = MediaQuery.sizeOf(context).height - 276;
+    final free = MediaQuery.sizeOf(context).height - 304;
     final height = free.clamp(540.0, 680.0) * grow;
+    final quiet = MediaQuery.disableAnimationsOf(context);
     Widget tile(int i, double size) =>
         _payment(context, m.rest[i], hues, size: size);
 
     final left = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(flex: 20, child: _first(context, m, hues, tall: true)),
+        Expanded(
+          flex: 20,
+          child: AnimatedSwitcher(
+            duration: quiet ? Duration.zero : const Duration(milliseconds: 240),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (current, previous) => Stack(
+              fit: StackFit.expand,
+              children: [...previous, if (current != null) current],
+            ),
+            child: KeyedSubtree(
+              key: ValueKey(m.first?.sub.id ?? 'all-paid'),
+              child: _first(context, m, hues, tall: true),
+            ),
+          ),
+        ),
         if (m.rest.length > 2) ...[
           const SizedBox(height: gap),
           Expanded(
@@ -454,32 +470,34 @@ class _HomePageState extends State<HomePage> {
     final across = roomy ? 4 : 3;
 
     return [
-      SizedBox(
-        height: height,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(flex: 5, child: left),
-            if (middle != null) ...[
-              const SizedBox(width: gap),
-              Expanded(flex: 4, child: middle),
-            ],
-            if (roomy) ...[
-              const SizedBox(width: gap),
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final (i, w) in side.indexed) ...[
-                      if (i > 0) const SizedBox(height: gap),
-                      Expanded(child: w),
+      SandboxFrame(
+        child: SizedBox(
+          height: height,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(flex: 5, child: left),
+              if (middle != null) ...[
+                const SizedBox(width: gap),
+                Expanded(flex: 4, child: middle),
+              ],
+              if (roomy) ...[
+                const SizedBox(width: gap),
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, w) in side.indexed) ...[
+                        if (i > 0) const SizedBox(height: gap),
+                        Expanded(child: w),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
       for (var i = 0; i < more.length; i += across) ...[

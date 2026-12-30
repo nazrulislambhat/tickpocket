@@ -7,7 +7,7 @@ import hashlib, pathlib, re
 SITE = pathlib.Path(__file__).parent.parent / 'site'
 DATE = '28 December 2026'
 MAIL = 'nazrul@tickpocket.com'
-MARK = re.search(r'<symbol id="mark".*?</symbol>', (SITE / 'index.html').read_text(), re.S)[0]
+MARK = re.search(r'<symbol id="mark".*?</symbol>', (SITE / 'index.html').read_text(), re.S)[0].replace('fill="#C5161D"', 'fill="currentColor"')
 def stamped(name):
     return f'/{name}?v={hashlib.sha256((SITE / name).read_bytes()).hexdigest()[:10]}'
 
@@ -257,22 +257,22 @@ def page(slug, title, about, body, dated=True):
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">{MARK}</svg>
 <a class="skip" href="#main">Skip to the page</a>
-<header class="top">
+<header class="top"><div class="wrap-inner">
   <a class="brand" href="/" aria-label="TickPocket home"><svg aria-hidden="true"><use href="#mark"/></svg>TickPocket</a>
-</header>
+</div></header>
 <main id="main">
-<div class="title"><h1>{title}</h1>{when}</div>
-<div class="paper">
+<div class="title"><div class="wrap-inner"><h1>{title}</h1>{when}</div></div>
+<div class="paper"><div class="wrap-inner paper-grid">
 {toc}
 <article class="text">{body}</article>
-</div>
+</div></div>
 </main>
-<footer class="foot">
-  <p>A <a href="https://stacknothing.com">StackNothing</a> product</p>
+<footer class="foot"><div class="wrap-inner foot-inner">
+  <p><b>TickPocket</b> · © 2026</p>
   <nav aria-label="Help and policies">
     {foot}
   </nav>
-</footer>
+</div></footer>
 </body>
 </html>
 ''')
@@ -284,4 +284,4 @@ page('delete-account', 'Delete your account', 'How to delete your TickPocket acc
 page('support', 'Support', 'Help with TickPocket reminders, syncing and accounts.', SUPPORT, dated=False)
 
 home = SITE / 'index.html'
-home.write_text(re.sub(r'/(style\.css|home\.css)(\?v=\w+)?(?=")', lambda m: stamped(m[1]), home.read_text()))
+home.write_text(re.sub(r'/(style\.css|home\.css|home\.js)(\?v=\w+)?(?=")', lambda m: stamped(m[1]), home.read_text()))

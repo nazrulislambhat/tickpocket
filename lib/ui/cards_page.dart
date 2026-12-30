@@ -204,38 +204,40 @@ class _CardsPageState extends State<CardsPage> {
     final side = [for (final x in others) other(x), next];
 
     return [
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            flex: 5,
-            child: SizedBox(height: height, child: head),
-          ),
-          const SizedBox(width: gap),
-          Expanded(flex: 4, child: on),
-          if (roomy) ...[
-            const SizedBox(width: gap),
+      SandboxFrame(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, w) in side.indexed) ...[
-                    if (i > 0) const SizedBox(height: gap),
-                    SizedBox(
-                      // They share the height while they can stay readable.
-                      height: math.max(
-                        172 * grow,
-                        (height - gap * (side.length - 1)) / side.length,
-                      ),
-                      child: w,
-                    ),
-                  ],
-                ],
-              ),
+              flex: 5,
+              child: SizedBox(height: height, child: head),
             ),
+            const SizedBox(width: gap),
+            Expanded(flex: 4, child: on),
+            if (roomy) ...[
+              const SizedBox(width: gap),
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, w) in side.indexed) ...[
+                      if (i > 0) const SizedBox(height: gap),
+                      SizedBox(
+                        // They share the height while they can stay readable.
+                        height: math.max(
+                          172 * grow,
+                          (height - gap * (side.length - 1)) / side.length,
+                        ),
+                        child: w,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
       if (!roomy)
         for (var i = 0; i < side.length; i += 3) ...[
@@ -503,6 +505,15 @@ class CardHead extends StatelessWidget {
           weight: FontWeight.w500,
           lines: 2,
         ),
+        if (cm.statement case final w?) ...[
+          const SizedBox(height: 10),
+          AnimatedCycleBar(
+            value:
+                (today.difference(w.start).inDays + 1) /
+                math.max(1, w.close.difference(w.start).inDays + 1),
+            color: on,
+          ),
+        ],
       ],
       if (cm.firstMonth) ...[
         const SizedBox(height: 4),

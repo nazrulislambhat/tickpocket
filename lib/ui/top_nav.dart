@@ -17,7 +17,7 @@ bool isRoomy(BuildContext context) => MediaQuery.sizeOf(context).width >= 1100;
 double columnWidth(BuildContext context) => isWide(context) ? 680 : 480;
 
 /// The widest a page's contents grow on a very large screen.
-const pageWidth = 1408.0;
+const pageWidth = 1440.0;
 
 /// The tabs along the top of a computer, and one button that adds whatever the
 /// page is about.
