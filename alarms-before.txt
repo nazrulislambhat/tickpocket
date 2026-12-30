@@ -1,0 +1,97 @@
+          type=RTC_WAKEUP tag=*walarm*:com.stacknothing.tickpocket/com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver 
+      type=ELAPSED origWhen=+12m11s358ms window=+15m0s0ms repeatInterval=0 count=0 flags=0x0
+      type=ELAPSED origWhen=+1m5s571ms window=+1m5s518ms repeatInterval=0 count=0 flags=0x0
+      type=ELAPSED_WAKEUP origWhen=+3649d23h56m52s365ms window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x0
+      type=ELAPSED_WAKEUP origWhen=+6m5s554ms window=0 exactAllowReason=allow-listed repeatInterval=0 count=0 flags=0x21
+      type=RTC_WAKEUP origWhen=2026-12-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2026-12-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2026-12-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-01-29 18:00:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-01-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-01-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-01-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-02-26 18:00:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-02-27 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-02-27 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-02-27 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-03-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-03-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-03-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-03-31 18:00:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-04-29 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-04-29 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-04-29 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-05-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-05-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-05-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-06-29 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-06-29 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-06-29 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-07-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-07-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-07-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-08-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-08-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-08-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-09-29 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-09-29 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-09-29 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-10-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-10-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-10-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-11-29 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-11-29 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-11-29 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-12-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-12-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2027-12-30 05:19:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2028-01-30 05:11:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+      type=RTC_WAKEUP origWhen=2028-01-30 05:14:00.000 window=0 exactAllowReason=permission repeatInterval=0 count=0 flags=0x5
+    ELAPSED #12: Alarm{380e0f0 type 3 origWhen 965189 whenElapsed 965189 com.google.android.configupdater}
+    ELAPSED #4: Alarm{1fca5a7 type 3 origWhen 299402 whenElapsed 299402 android}
+    ELAPSED_WAKEUP #89: Alarm{298c5ea type 2 origWhen 315360046196 whenElapsed 315360046196 com.google.android.gms}
+    ELAPSED_WAKEUP #9: Alarm{89b0ed8 type 2 origWhen 599385 whenElapsed 599385 com.google.android.gms}
+    RTC_WAKEUP #11: Alarm{4a1e06d type 0 origWhen 1798607940000 whenElapsed 775762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #3: Alarm{2616ba8 type 0 origWhen 1798607460000 whenElapsed 295761 com.stacknothing.tickpocket}
+    RTC_WAKEUP #48: Alarm{89b5837 type 0 origWhen 1801245600000 whenElapsed 2638435762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #49: Alarm{47ceac2 type 0 origWhen 1801285860000 whenElapsed 2678695762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #50: Alarm{769b09 type 0 origWhen 1801286040000 whenElapsed 2678875762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #51: Alarm{81f613c type 0 origWhen 1801286340000 whenElapsed 2679175762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #52: Alarm{ae7f74b type 0 origWhen 1803664800000 whenElapsed 5057635762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #53: Alarm{64013e6 type 0 origWhen 1803705060000 whenElapsed 5097895762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #54: Alarm{83d217d type 0 origWhen 1803705240000 whenElapsed 5098075762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #55: Alarm{8dda140 type 0 origWhen 1803705540000 whenElapsed 5098375762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #56: Alarm{a622a1f type 0 origWhen 1806383460000 whenElapsed 7776295762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #57: Alarm{67db3ca type 0 origWhen 1806383640000 whenElapsed 7776475762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #58: Alarm{78e9db1 type 0 origWhen 1806383940000 whenElapsed 7776775762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #59: Alarm{a14a204 type 0 origWhen 1806516000000 whenElapsed 7908835762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #60: Alarm{a89a4b3 type 0 origWhen 1808975460000 whenElapsed 10368295762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #61: Alarm{ab00e6e type 0 origWhen 1808975640000 whenElapsed 10368475762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #62: Alarm{bcd23a5 type 0 origWhen 1808975940000 whenElapsed 10368775762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #63: Alarm{ccc8788 type 0 origWhen 1811653860000 whenElapsed 13046695762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #64: Alarm{48fdb07 type 0 origWhen 1811654040000 whenElapsed 13046875762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #65: Alarm{7fe27d2 type 0 origWhen 1811654340000 whenElapsed 13047175762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #66: Alarm{47e8759 type 0 origWhen 1814245860000 whenElapsed 15638695762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #67: Alarm{65435cc type 0 origWhen 1814246040000 whenElapsed 15638875762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #68: Alarm{cac011b type 0 origWhen 1814246340000 whenElapsed 15639175762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #69: Alarm{79fc3f6 type 0 origWhen 1816924260000 whenElapsed 18317095762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #70: Alarm{e005ccd type 0 origWhen 1816924440000 whenElapsed 18317275762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #71: Alarm{18550d0 type 0 origWhen 1816924740000 whenElapsed 18317575762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #72: Alarm{72f0aef type 0 origWhen 1819602660000 whenElapsed 20995495762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #73: Alarm{e0166da type 0 origWhen 1819602840000 whenElapsed 20995675762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #74: Alarm{dfbf801 type 0 origWhen 1819603140000 whenElapsed 20995975762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #75: Alarm{cc83c94 type 0 origWhen 1822194660000 whenElapsed 23587495762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #76: Alarm{157ac83 type 0 origWhen 1822194840000 whenElapsed 23587675762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #77: Alarm{8a8547e type 0 origWhen 1822195140000 whenElapsed 23587975762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #78: Alarm{59a6cf5 type 0 origWhen 1824873060000 whenElapsed 26265895762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #79: Alarm{8d81d18 type 0 origWhen 1824873240000 whenElapsed 26266075762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #80: Alarm{1e659d7 type 0 origWhen 1824873540000 whenElapsed 26266375762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #81: Alarm{6d690e2 type 0 origWhen 1827465060000 whenElapsed 28857895762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #82: Alarm{d788fa9 type 0 origWhen 1827465240000 whenElapsed 28858075762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #83: Alarm{c46d65c type 0 origWhen 1827465540000 whenElapsed 28858375762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #84: Alarm{57146eb type 0 origWhen 1830143460000 whenElapsed 31536295762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #85: Alarm{eee006 type 0 origWhen 1830143640000 whenElapsed 31536475762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #86: Alarm{f5af41d type 0 origWhen 1830143940000 whenElapsed 31536775762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #87: Alarm{fc10c60 type 0 origWhen 1832821860000 whenElapsed 34214695761 com.stacknothing.tickpocket}
+    RTC_WAKEUP #88: Alarm{a7867bf type 0 origWhen 1832822040000 whenElapsed 34214875762 com.stacknothing.tickpocket}
+    RTC_WAKEUP #8: Alarm{d266fb5 type 0 origWhen 1798607640000 whenElapsed 475762 com.stacknothing.tickpocket}
