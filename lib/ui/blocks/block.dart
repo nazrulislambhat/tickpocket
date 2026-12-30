@@ -82,11 +82,15 @@ class Block extends StatefulWidget {
 
 class _BlockState extends State<Block> {
   bool _focused = false;
+  bool _hovered = false;
+  bool _pressed = false;
 
   @override
   Widget build(BuildContext context) {
     final on = widget.paint.on;
     final shape = BorderRadius.circular(widget.radius);
+    final quiet = MediaQuery.disableAnimationsOf(context);
+    final interactive = widget.onTap != null;
     final inside = MediaQuery.withClampedTextScaling(
       maxScaleFactor: maxBlockText,
       child: Padding(
@@ -104,11 +108,15 @@ class _BlockState extends State<Block> {
       color: widget.paint.fill,
       borderRadius: shape,
       clipBehavior: Clip.antiAlias,
-      child: widget.onTap == null
+      child: !interactive
           ? inside
           : InkWell(
               onTap: widget.onTap,
               onFocusChange: (f) => setState(() => _focused = f),
+              onHover: (h) => setState(() => _hovered = h),
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
               hoverColor: on.withValues(alpha: 0.07),
               focusColor: Colors.transparent,
               child: DecoratedBox(
@@ -124,14 +132,100 @@ class _BlockState extends State<Block> {
               ),
             ),
     );
-    if (widget.onTap == null) return block;
+    if (!interactive) return block;
+    final scale = quiet
+        ? 1.0
+        : _pressed
+        ? 0.975
+        : _hovered
+        ? 1.006
+        : 1.0;
     return Semantics(
       button: true,
       selected: widget.selected,
       label: widget.label,
       onTap: widget.onTap,
       excludeSemantics: widget.label != null,
-      child: block,
+      child: AnimatedScale(
+        scale: scale,
+        duration: quiet ? Duration.zero : const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+        child: block,
+      ),
+    );
+  }
+}
+
+/// Framed porcelain stage used on wide screens to group related blocks cleanly.
+class SandboxFrame extends StatelessWidget {
+  const SandboxFrame({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    this.radius = 30,
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: c.paperBack,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: c.line),
+      ),
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+/// One-shot animated progress bar for a card's open statement cycle.
+class AnimatedCycleBar extends StatelessWidget {
+  const AnimatedCycleBar({
+    super.key,
+    required this.value,
+    required this.color,
+    this.height = 5,
+  });
+
+  final double value;
+  final Color color;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = value.clamp(0.0, 1.0);
+    final quiet = MediaQuery.disableAnimationsOf(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: SizedBox(
+        height: height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.24)),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: quiet ? clamped : 0.0, end: clamped),
+            duration: quiet ? Duration.zero : const Duration(milliseconds: 420),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, _) => Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: t,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
