@@ -93,8 +93,9 @@ starts keeping or sending anything new.
 - `supabase/migrations/`: database tables and rules
 - `android_overlay/`, `tool/`: Android setup and logo scripts
 - `branding/`: logos, icons, wallpapers and store pictures
-- `web/` and `webapp/`: the same app for browsers, built by Vercel for
-  app.tickpocket.com.
+- `web/`: the same app for browsers, built with `webapp/build.sh`. It closed in
+  January 2027, and `webapp/vercel.json` now sends app.tickpocket.com to the
+  website until the new app is ready.
 - `website/`: the marketing website (`tickpocket.com`), built with React and
   Vite and deployed by Vercel (`website/dist`). Run `npm run dev --prefix website`
   locally or `npm run build --prefix website` for production.
