@@ -1,6 +1,11 @@
-import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { BrandMark } from './BrandMark.jsx';
+
+const PAGES = [
+  { to: '/building', label: 'What we’re building' },
+  { to: '/ideas', label: 'Ideas' },
+];
 
 const clockAt = (minutes) => {
   const h = Math.floor(minutes / 60);
@@ -56,13 +61,54 @@ function Clock() {
   );
 }
 
+function Menu() {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const { key } = useLocation();
+
+  useEffect(() => setOpen(false), [key]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      box.current.querySelector('button').focus();
+    };
+    const onPress = (e) => !box.current.contains(e.target) && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPress);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPress);
+    };
+  }, [open]);
+
+  return (
+    <nav className={`menu${open ? ' is-open' : ''}`} aria-label="Main" ref={box}>
+      <button type="button" aria-expanded={open} aria-label="Menu" onClick={() => setOpen((o) => !o)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d={open ? 'M6 6l12 12M18 6L6 18' : 'M4 8h16M4 16h16'} />
+        </svg>
+      </button>
+      <ul>
+        {PAGES.map((p) => (
+          <li key={p.to}>
+            <NavLink to={p.to}>{p.label}</NavLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 export function Header({ clock = false }) {
   return (
-    <header className="head">
+    <header className={`head${clock ? ' has-clock' : ''}`}>
       <Link className="brand" to="/" aria-label="TickPocket home">
         <BrandMark />
-        TickPocket
+        <span>TickPocket</span>
       </Link>
+      <Menu />
       {clock && <Clock />}
       <Link className="btn btn-red" to="/#remind">
         Remind me
