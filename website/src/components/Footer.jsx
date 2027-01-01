@@ -7,7 +7,6 @@ const LINKS = [
   { to: '/privacy', label: 'Privacy' },
   { to: '/terms', label: 'Terms' },
   { to: '/support', label: 'Support' },
-  { to: '/delete-account', label: 'Delete account' },
 ];
 
 export function Footer({ motion = false }) {

@@ -31,7 +31,7 @@ export function App() {
         <Route path="/privacy" element={<LegalPage slug="privacy" />} />
         <Route path="/terms" element={<LegalPage slug="terms" />} />
         <Route path="/support" element={<LegalPage slug="support" />} />
-        <Route path="/delete-account" element={<LegalPage slug="delete-account" />} />
+        <Route path="/delete-account" element={<Navigate to="/privacy#rights" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

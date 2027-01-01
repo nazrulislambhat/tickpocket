@@ -13,11 +13,6 @@
   Coming soon to the web, Mac, Android and iPhone.
 </p>
 
-> [!NOTE]
-> The new TickPocket is being designed and isn't ready to install yet. The code
-> in this repo is still the earlier payments app. Its notes are in
-> [`docs/payments-app.md`](docs/payments-app.md).
-
 ## The idea
 
 A two-hour study session and "buy milk" are different kinds of things, so
@@ -108,13 +103,16 @@ There is no release date yet. The order is:
 | Shared logic | Kotlin Multiplatform |
 | Server | TypeScript and Postgres on Railway |
 
-## What's in this repo today
+## What's in this repo
 
-- `website/`: tickpocket.com
-- `branding/`: logo, icons and the [brand guide](branding/brand-guide.pdf)
+- `website/`: tickpocket.com, in React and Vite. Run `npm install` and
+  `npm run dev` inside it. Its database files are in `website/database/`
+- `webapp/`: sends app.tickpocket.com to the website until the web app is ready
+- `branding/`: the logo, app icons, profile pictures, Android icon files and
+  notification sounds
 - `docs/designs/`: the pictures above
-- Everything else belongs to the earlier payments app. See
-  [`docs/payments-app.md`](docs/payments-app.md)
+
+The apps will be added here as they're built.
 
 Write the name as TickPocket: capital T, capital P, no space.
 
