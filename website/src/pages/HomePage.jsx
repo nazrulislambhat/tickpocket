@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Header } from '../components/Header.jsx';
 import { DayView } from '../sections/DayView.jsx';
 import { Labels } from '../sections/Labels.jsx';
@@ -80,6 +81,14 @@ export function HomePage() {
             of it.
           </p>
           <p>Every app will sync, work offline, and have a light and a dark mode.</p>
+          <p className="onward">
+            <Link className="btn btn-line" to="/building">
+              See what we’re building
+            </Link>
+            <Link className="btn btn-line" to="/ideas">
+              Suggest an idea
+            </Link>
+          </p>
         </Section>
 
         <Night />
