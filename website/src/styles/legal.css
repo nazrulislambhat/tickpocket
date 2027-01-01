@@ -1,4 +1,4 @@
-/* Privacy, terms, support and delete account: the same morning, with more to read. */
+/* Privacy, terms and support: the same morning, with more to read. */
 .legal { min-height: 100vh; display: flex; flex-direction: column; }
 .legal main { flex: 1; }
 .legal-wrap { position: relative; max-width: calc(1240px + 2 * var(--side)); margin: 0 auto; padding-inline: var(--side); }

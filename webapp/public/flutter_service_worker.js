@@ -1,5 +1,5 @@
-// The earlier web app may still be saved in someone's browser. This clears it,
-// so they see the new website instead.
+// Clears anything this address saved in a browser before, so people always see
+// the current website.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil(
