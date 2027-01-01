@@ -1,79 +1,57 @@
 import { useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { BrandMark } from '../components/BrandMark.jsx';
+import { useNavigate } from 'react-router-dom';
 import { Footer } from '../components/Footer.jsx';
+import { Header } from '../components/Header.jsx';
 import legalPages from '../data/legalPages.json';
+import { setPageDetails } from '../pageDetails.js';
 
 export function LegalPage({ slug }) {
-  const data = legalPages[slug];
+  const page = legalPages[slug];
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (!data) return;
-    document.title = `${data.title} - TickPocket`;
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) metaDesc.setAttribute('content', data.description);
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute('content', '#C5161D');
-  }, [data]);
+    setPageDetails({ title: `${page.title} - TickPocket`, description: page.description, colour: '#F8E4B8' });
+  }, [page]);
 
-  const handleBodyClick = (e) => {
-    const anchor = e.target.closest('a');
-    if (!anchor) return;
-    const href = anchor.getAttribute('href');
-    if (href && href.startsWith('/') && !href.startsWith('//')) {
+  // The text is plain HTML, so its own links are handed to the router here.
+  const followLink = (e) => {
+    const href = e.target.closest('a')?.getAttribute('href');
+    if (href?.startsWith('/') && !href.startsWith('//') && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
       e.preventDefault();
       navigate(href);
     }
   };
 
-  if (!data) return null;
-
   return (
-    <div className="legal-shell">
+    <div className="legal">
       <a className="skip" href="#main">
         Skip to the page
       </a>
-      <header className="legal-top">
-        <div className="wrap">
-          <Link className="legal-brand" to="/" aria-label="TickPocket home">
-            <BrandMark mono />
-            TickPocket
-          </Link>
-        </div>
-      </header>
-
-      <main id="main" style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <Header />
+      <main id="main">
         <div className="legal-title">
-          <div className="wrap">
-            <h1>{data.title}</h1>
-            {data.updated && <p>Last updated {data.updated}</p>}
+          <div className="sun" aria-hidden="true" />
+          <div className="legal-wrap">
+            <h1>{page.title}</h1>
+            {page.updated && <p>Last updated {page.updated}</p>}
           </div>
         </div>
-
-        <div className="legal-paper">
-          <div className="wrap legal-grid">
-            {data.updated && data.toc.length > 0 && (
-              <nav className="legal-toc" aria-label="On this page">
-                <ul>
-                  {data.toc.map((item) => (
-                    <li key={item.id}>
-                      <a href={`#${item.id}`}>{item.label}</a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
-            <article
-              className="legal-text"
-              onClick={handleBodyClick}
-              dangerouslySetInnerHTML={{ __html: data.bodyHtml }}
-            />
-          </div>
+        <div className="legal-wrap legal-grid">
+          {page.updated && page.toc.length > 0 && (
+            <nav className="legal-toc" aria-label="On this page">
+              <ul>
+                {page.toc.map((item) => (
+                  <li key={item.id}>
+                    <a href={`#${item.id}`}>{item.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+          <article className="legal-text" onClick={followLink} dangerouslySetInnerHTML={{ __html: page.bodyHtml }} />
         </div>
       </main>
-
-      <Footer legal />
+      <Footer />
     </div>
   );
 }

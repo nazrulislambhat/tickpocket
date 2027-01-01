@@ -1,71 +1,25 @@
 import { useEffect } from 'react';
-import { APK_URL, Header, WEB_URL } from '../components/Header.jsx';
-import { Footer } from '../components/Footer.jsx';
-import { SandboxDemo } from '../components/SandboxDemo.jsx';
-import { CycleToggle } from '../components/CycleToggle.jsx';
-import { CountUp } from '../components/CountUp.jsx';
-import { Reveal } from '../components/Reveal.jsx';
-import icons from '../data/icons.json';
-
-function FeatureIcon({ name }) {
-  return (
-    <svg className="ic" viewBox="0 0 256 256" aria-hidden="true">
-      <path d={icons[name]} />
-    </svg>
-  );
-}
-
-const RHYTHM = [
-  {
-    tone: 'tile-red',
-    icon: 'barbell',
-    when: '2 days before',
-    title: 'Ask before you pay',
-    text: 'Your phone asks whether to keep or cancel — naming the card and which bill date the renewal lands on. Cancel comes with a drafted note.',
-  },
-  {
-    tone: 'tile-yellow',
-    icon: 'credit-card',
-    when: 'Every Sunday',
-    title: 'Ten-second card check',
-    text: 'Type each card’s current running total once a week. If spend is creeping over your plan, you see it weeks before statement day.',
-  },
-  {
-    tone: 'tile-green',
-    icon: 'calendar-check',
-    when: 'Last working day',
-    title: 'One clean wrap-up',
-    text: 'Direct debits, loans, and upcoming card bills added up once before payday — ready inside the app and on Android.',
-  },
-];
-
-const PROMISES = [
-  {
-    title: 'No bank login',
-    text: 'You enter what you pay for. Nothing reads your accounts or messages.',
-  },
-  {
-    title: 'No card numbers',
-    text: 'A card is only a name, a colour, and optional close and due days.',
-  },
-  {
-    title: 'No account to begin',
-    text: 'Start immediately. Add an account later to sync Android and web.',
-  },
-];
+import { Header } from '../components/Header.jsx';
+import { DayView } from '../sections/DayView.jsx';
+import { Labels } from '../sections/Labels.jsx';
+import { Night } from '../sections/Night.jsx';
+import { Plan } from '../sections/Plan.jsx';
+import { Reminder } from '../sections/Reminder.jsx';
+import { Section } from '../sections/Section.jsx';
+import { TodoList, useTodos } from '../sections/TodoList.jsx';
+import { Typing } from '../sections/Typing.jsx';
+import { setPageDetails } from '../pageDetails.js';
 
 export function HomePage() {
+  const todos = useTodos();
+
   useEffect(() => {
-    document.title = 'TickPocket: see the bill, see the card, keep the calm';
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      metaDesc.setAttribute(
-        'content',
-        'One quiet reminder two days before a renewal, tied straight to the credit card cycle it hits — and one clean summary on the last working day.',
-      );
-    }
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute('content', '#FFFFFF');
+    setPageDetails({
+      title: 'TickPocket: your schedule and your to-dos in one app',
+      description:
+        'A schedule for things with a time, and a list for things to get done. One app that never mixes them up. Coming soon to web, Mac, Android and iPhone.',
+      colour: '#F8E4B8',
+    });
   }, []);
 
   return (
@@ -73,134 +27,63 @@ export function HomePage() {
       <a className="skip" href="#main">
         Skip to the page
       </a>
-      <Header />
-
+      <Header clock />
       <main id="main">
-        <section className="wrap hero">
-          <div className="hero-copy">
-            <h1 className="enter" style={{ '--d': 0 }}>
-              See the bill.
+        <section className="morning">
+          <div className="sun" aria-hidden="true" />
+          <div className="morning-in">
+            <p className="time">7:00 am</p>
+            <h1>
+              Good morning.
               <br />
-              See the card.
-              <br />
-              Keep the calm.
+              Here’s your day.
             </h1>
-            <p className="lead enter" style={{ '--d': 1 }}>
-              One quiet reminder two days before a renewal, tied straight to the card cycle it hits
-              — and one clean summary on the last working day.
+            <p className="lead">
+              TickPocket keeps your schedule and your <span className="nb">to-dos</span> in one app, and never
+              mixes them up. Coming soon. Scroll to see a day with it.
             </p>
-            <div className="ctas enter" style={{ '--d': 2 }}>
-              <a className="btn btn-red" href={WEB_URL}>
-                Add my month
-              </a>
-              <a className="btn btn-soft" href={APK_URL}>
-                Android app
-              </a>
-            </div>
-            <dl className="facts enter" style={{ '--d': 3 }}>
-              <div>
-                <dt>Phone + Web</dt>
-                <dd>Same calm blocks on both</dd>
-              </div>
-              <div>
-                <dt>Zero bank logins</dt>
-                <dd>Names, colours, and dates only</dd>
-              </div>
-              <div>
-                <dt>Sunday checks</dt>
-                <dd>Spot card drift in 10 seconds</dd>
-              </div>
-              <div>
-                <dt>Statement cycles</dt>
-                <dd>Know which bill a charge hits</dd>
-              </div>
-            </dl>
-          </div>
-
-          <SandboxDemo />
-        </section>
-
-        <section className="wrap summary-wrap" id="summary" aria-label="Last working day summary">
-          <Reveal className="wrap-band">
-            <div className="wb-copy">
-              <h2>Last working day summary</h2>
-              <p>Every direct debit, loan, and credit card bill totalled before salary lands.</p>
-            </div>
-            <div className="wb-stats">
-              <div>
-                <CountUp target={28700} />
-                <span>Direct debits</span>
-              </div>
-              <div>
-                <CountUp target={14600} />
-                <span>Card bills</span>
-              </div>
-              <div>
-                <CountUp target={43300} className="is-green" />
-                <span>March total</span>
-              </div>
-            </div>
-          </Reveal>
-        </section>
-
-        <section className="wrap section" id="how" aria-label="How TickPocket works">
-          <Reveal className="sec-head">
-            <h2>Three calm beats every month</h2>
-            <p>
-              Red only speaks when money is about to leave. Everything else stays quiet until you
-              want it.
-            </p>
-          </Reveal>
-          <div className="rhythm">
-            {RHYTHM.map((card, i) => (
-              <Reveal as="article" key={card.title} className={`tile ${card.tone}`} stagger={i}>
-                <div className="tile-top">
-                  <FeatureIcon name={card.icon} />
-                  <span>{card.when}</span>
-                </div>
-                <div>
-                  <h3>{card.title}</h3>
-                  <p>{card.text}</p>
-                </div>
-              </Reveal>
-            ))}
           </div>
         </section>
 
-        <section className="wrap section" id="cycles" aria-label="Credit card statement cycles">
-          <CycleToggle />
-        </section>
+        <Section time="8:00 am" tone="cream" title="Write it the way you’d say it">
+          <Typing />
+        </Section>
 
-        <section className="promises" aria-label="What we never ask for">
-          <div className="wrap promises-grid">
-            {PROMISES.map((item, i) => (
-              <Reveal key={item.title} className="promise" stagger={i}>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </Reveal>
-            ))}
-          </div>
-        </section>
+        <Section time="10:00 am" tone="blue" title="Your time has a place" aside={<DayView />}>
+          <p>
+            See your day, week or month. Anything longer than 30 minutes goes on your schedule by itself.
+            Google Calendar syncs both ways.
+          </p>
+        </Section>
 
-        <section className="wrap end-wrap">
-          <Reveal className="end-card">
-            <div>
-              <h2>Put next month in order.</h2>
-              <p>Free on the web and Android. iPhone is on its way.</p>
-            </div>
-            <div className="end-actions">
-              <a className="btn btn-white" href={WEB_URL}>
-                Add my month
-              </a>
-              <a className="btn btn-outline-white" href={APK_URL}>
-                Android APK
-              </a>
-            </div>
-          </Reveal>
-        </section>
+        <Section time="1:00 pm" tone="white" title="Tick it and it’s gone" aside={<TodoList {...todos} />}>
+          <p>Small things don’t belong on a calendar. They wait in a list, and leave when they’re done. Try it.</p>
+          <p className="count" aria-live="polite">
+            {todos.done ? `${todos.done} done today` : 'Nothing done yet'}
+          </p>
+        </Section>
+
+        <Section time="4:15 pm" tone="pink" title="A nudge before you’re late" aside={<Reminder />}>
+          <p>Choose one of these or set your own time. Reminders work even without internet.</p>
+        </Section>
+
+        <Section time="6:30 pm" tone="red" title="Colour tells you what it’s for" aside={<Labels />}>
+          <p>
+            Make your own labels with a colour and an icon. One label for each thing, so your week stays easy to
+            read.
+          </p>
+        </Section>
+
+        <Section time="8:30 pm" tone="dusk" title="Our own list for tomorrow" aside={<Plan />}>
+          <p>
+            We’re designing TickPocket now, then building it one app at a time. We’ll share a date once we’re sure
+            of it.
+          </p>
+          <p>Every app will sync, work offline, and have a light and a dark mode.</p>
+        </Section>
+
+        <Night />
       </main>
-
-      <Footer />
     </>
   );
 }

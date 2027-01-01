@@ -4,7 +4,7 @@ import { HomePage } from './pages/HomePage.jsx';
 import { LegalPage } from './pages/LegalPage.jsx';
 
 function ScrollManager() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
   useEffect(() => {
     if (hash) {
       const target = document.getElementById(hash.slice(1));
@@ -14,7 +14,7 @@ function ScrollManager() {
       }
     }
     window.scrollTo(0, 0);
-  }, [pathname, hash]);
+  }, [pathname, hash, key]);
   return null;
 }
 
