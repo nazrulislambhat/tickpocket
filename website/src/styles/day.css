@@ -1,0 +1,141 @@
+/* One day, from sunrise to night. Each section is an hour. */
+.time { font-size: 20px; font-weight: 600; color: var(--red-text); }
+h1, h2 { font-weight: 700; text-wrap: balance; }
+
+/* 7:00 am */
+.morning {
+  position: relative; overflow: hidden;
+  min-height: max(620px, min(100svh, 900px));
+  padding: clamp(130px, 13vw, 190px) var(--side) 80px;
+  background: var(--amber);
+}
+.sun {
+  position: absolute; right: -9%; bottom: -26%;
+  width: clamp(340px, 50vw, 760px); aspect-ratio: 1;
+  border-radius: 50%; background: var(--red);
+  animation: rise 2.4s cubic-bezier(.2, .7, .2, 1);
+}
+.morning-in { position: relative; max-width: 1240px; margin: 0 auto; }
+h1 { margin-top: 18px; font-size: clamp(44px, 7.6vw, 112px); line-height: .98; letter-spacing: -.05em; animation: up .8s var(--spring); }
+.lead { max-width: 430px; margin-top: 28px; font-size: 20px; color: var(--amber-ink); animation: up .8s .15s backwards var(--spring); }
+
+/* Every other hour */
+.hour { padding: var(--gap-y) var(--side); background: var(--h-bg); color: var(--h-fg); scroll-margin-top: 40px; }
+.hour-in { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 420px); gap: 20px clamp(28px, 4.5vw, 64px); }
+.hour-copy:last-child { grid-column: 2 / -1; }
+.hour h2, .night h2 { font-size: clamp(34px, 4.6vw, 62px); line-height: 1.04; letter-spacing: -.04em; }
+.hour-copy > p:not([class]) { max-width: 440px; margin-top: 20px; color: var(--h-soft, inherit); }
+.hour-copy > p:not([class]) + p:not([class]) { margin-top: 14px; }
+.hour .time { color: var(--h-time, inherit); }
+.hour-cream { --h-bg: var(--cream); --h-time: var(--red-text); }
+.hour-white { --h-bg: var(--paper); --h-time: var(--red-text); --h-soft: var(--soft); }
+.hour-blue { --h-bg: var(--blue); --h-fg: var(--blue-ink); }
+.hour-pink { --h-bg: var(--pink); --h-fg: var(--pink-ink); }
+.hour-red { --h-bg: var(--red); --h-fg: #fff; }
+.hour-dusk { --h-bg: var(--dusk); --h-fg: var(--on-night); --h-soft: var(--on-night-soft); --h-time: var(--rose); }
+.hour.is-seen .hour-aside { animation: up .7s var(--spring); }
+
+/* 8:00 am */
+.sentence { margin-top: 34px; font-size: clamp(22px, 2.7vw, 36px); line-height: 1.75; letter-spacing: -.02em; font-weight: 500; }
+.part { white-space: nowrap; padding: .12em .32em; border-radius: .32em; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-color .35s, color .35s; }
+.part.is-on { background: var(--bg); color: var(--fg); }
+.means { margin-top: 22px; font-size: 20px; font-weight: 600; color: var(--red-text); }
+
+/* 10:00 am */
+.dayview { position: relative; height: 430px; display: grid; grid-template-rows: repeat(5, 1fr); border-radius: 20px; overflow: hidden; background: var(--paper); color: var(--ink); }
+.dayview-hour { padding: 8px 16px; font-size: 14px; color: var(--soft); }
+.dayview-hour + .dayview-hour { border-top: 1px solid var(--line); }
+.dayview-block { position: absolute; left: 78px; right: 16px; padding: 12px 16px; border-radius: 10px; background: var(--bg); color: var(--fg); font-size: 15px; line-height: 1.45; }
+.dayview-block strong { display: block; font-size: 17px; font-weight: 600; }
+.is-next { box-shadow: inset 0 0 0 2px var(--red); }
+.now { position: absolute; inset: 0; transform: translateY(39.2%); animation: now 18s linear infinite alternate; pointer-events: none; }
+.now::before { content: ""; position: absolute; left: 68px; right: 0; top: 0; height: 2px; background: var(--red); }
+.now i { position: absolute; left: 63px; top: -5px; width: 12px; height: 12px; border-radius: 50%; background: var(--red); }
+
+/* 1:00 pm */
+.count { margin-top: 26px; font-size: 20px; font-weight: 600; color: var(--red-text); }
+.todos { min-height: 365px; }
+.todos li { display: grid; grid-template-rows: 1fr; border-bottom: 1px solid var(--line); }
+.todos li button { overflow: hidden; display: flex; align-items: center; gap: 18px; width: 100%; min-height: 72px; padding: 0 0 0 2px; border: 0; background: none; font-size: 21px; font-weight: 500; text-align: left; transition: transform .22s var(--spring), opacity .3s; }
+.todos li button:hover { transform: translateX(6px); }
+.todos li button:focus-visible { outline-offset: -4px; border-radius: 12px; }
+.circle { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border: 2px solid var(--ring); border-radius: 50%; transition: background-color .15s, border-color .15s; }
+.circle svg { width: 16px; height: 16px; stroke: var(--ring); stroke-width: 2.4; stroke-dasharray: 18; stroke-dashoffset: 18; transition: stroke-dashoffset .22s; }
+.todos button:hover .circle svg { stroke-dashoffset: 0; }
+.is-leaving .circle { background: var(--red); border-color: var(--red); }
+.is-leaving .circle svg { stroke: #fff; stroke-dashoffset: 0; }
+.todos .is-leaving button { opacity: 0; transform: translateX(40px); transition-delay: .12s; }
+.all-done { padding-top: 60px; animation: up .5s var(--spring); }
+.all-done p { margin-bottom: 20px; font-size: 28px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; }
+
+/* 4:15 pm */
+.notice { display: flex; align-items: center; gap: 18px; padding: 22px; border-radius: 22px; background: var(--paper); color: var(--ink); animation: drop .5s var(--spring); }
+.notice > div { flex: 1; min-width: 0; }
+.notice strong { display: block; font-size: 19px; line-height: 1.3; font-weight: 600; }
+.notice span, .notice time { font-size: 16px; color: var(--soft); }
+.notice time { align-self: flex-start; font-size: 14px; line-height: 25px; white-space: nowrap; }
+.bell { flex: none; width: 34px; height: 34px; color: var(--red); transform-origin: 50% 10%; animation: ring 1.1s .35s; }
+.pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.pills button { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 17px; border: 1.5px solid currentColor; border-radius: 999px; background: none; font-size: 15px; font-weight: 600; transition: transform .18s var(--spring); }
+.pills button:hover { transform: translateY(-2px); }
+.pills [aria-pressed="true"] { background: var(--pink-ink); color: #fff; }
+
+/* 6:30 pm */
+.icon { width: 1.15em; height: 1.15em; flex: none; }
+.sample { min-height: 150px; padding: 26px; border-radius: 18px; background: var(--bg); color: var(--fg); transition: background-color .35s, color .35s; }
+.sample-in { display: block; font-size: 17px; animation: up .35s var(--spring); }
+.sample strong { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 600; letter-spacing: -.01em; }
+.pills.pills-tone button, .pills.pills-tone [aria-pressed="true"] { border: 2px solid var(--bg); background: var(--bg); color: var(--fg); }
+.pills.pills-tone [aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px #fff; }
+.hour-red :focus-visible { outline-color: #fff; outline-offset: 5px; }
+
+/* 8:30 pm */
+.plan li { display: grid; grid-template-columns: 28px 1fr; align-items: center; column-gap: 18px; padding: 15px 0; font-size: 20px; font-weight: 500; line-height: 1.35; }
+.plan li + li { border-top: 1px solid #483B36; }
+.plan i { grid-row: 1 / 3; position: relative; width: 28px; height: 28px; border: 2px solid #8F817A; border-radius: 50%; }
+.plan small { grid-column: 2; font-size: 16px; font-weight: 400; color: var(--on-night-soft); }
+.plan .is-now i { border-color: var(--rose); }
+.plan .is-now i::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--rose); animation: blink 2s infinite; }
+.plan .is-now small { color: var(--rose); font-weight: 600; }
+
+/* 10:00 pm */
+.night { background: var(--night); color: var(--on-night); overflow: hidden; }
+.night-in { position: relative; max-width: calc(1240px + 2 * var(--side)); margin: 0 auto; padding: clamp(90px, 10vw, 150px) var(--side) clamp(64px, 8vw, 110px); }
+.night .time { color: var(--rose); }
+.night h2 { margin-top: 18px; font-size: clamp(40px, 6.4vw, 88px); line-height: 1; letter-spacing: -.045em; }
+.moon { position: absolute; right: clamp(20px, 10vw, 150px); top: clamp(36px, 7vw, 110px); width: clamp(70px, 15vw, 210px); height: auto; fill: var(--on-night); stroke: none; }
+.night.is-seen .moon { animation: moonrise 1.6s cubic-bezier(.2, .7, .2, 1); }
+.remind { display: flex; flex-wrap: wrap; gap: 10px; max-width: 540px; margin-top: 36px; }
+.remind input:not(.trap) { flex: 1 1 240px; min-width: 0; height: 58px; padding: 0 18px; border: 1.5px solid #8F817A; border-radius: 12px; background: #261E1C; font-size: 17px; }
+.remind input::placeholder { color: #AFA199; opacity: 1; }
+.remind [aria-invalid] { border-color: var(--rose) !important; }
+.remind .btn { flex: 1 0 150px; height: 58px; font-size: 17px; background: var(--red-dark); }
+.remind .btn:focus-visible { outline-color: #fff; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; }
+.note { flex-basis: 100%; min-height: 24px; margin-top: 4px; font-size: 16px; color: var(--on-night-soft); }
+.note.is-error { color: #FFC9C2; }
+.note a { text-underline-offset: .25em; }
+.joined { margin-top: 36px; min-height: 96px; font-size: 24px; line-height: 1.35; font-weight: 600; animation: up .5s var(--spring); }
+.invite { min-height: 46px; margin-top: 26px; padding: 0 20px; border: 1.5px solid #8F817A; border-radius: 999px; background: none; font-size: 15px; font-weight: 600; transition: transform .18s var(--spring), border-color .18s; }
+.invite:hover { transform: translateY(-2px); border-color: #fff; }
+.night .foot-in { border-top: 1px solid #362B28; padding-inline: 0; margin-inline: max(var(--side), calc((100% - 1240px) / 2)); max-width: none; }
+
+@media (max-width: 1000px) {
+  .hour-in { grid-template-columns: 110px minmax(0, 1fr); }
+  .hour-aside { grid-column: 2; max-width: 540px; margin-top: 12px; }
+}
+@media (max-width: 680px) {
+  .hour-in { display: block; }
+  .hour h2 { margin-top: 18px; }
+  .hour-aside { margin-top: 30px; }
+  .morning { min-height: min(100svh, 780px); }
+}
+
+@keyframes rise { from { transform: translateY(62%); } }
+@keyframes moonrise { from { transform: translateY(70%) rotate(-25deg); opacity: 0; } }
+@keyframes up { from { transform: translateY(18px); opacity: 0; } }
+@keyframes drop { from { transform: translateY(-22px); opacity: 0; } }
+@keyframes now { from { transform: translateY(14%); } to { transform: translateY(86%); } }
+@keyframes ring { 20%, 60% { transform: rotate(16deg); } 40%, 80% { transform: rotate(-16deg); } }
+@keyframes blink { 50% { opacity: .25; } }
+@media (max-width: 480px) { .notice time { display: none; } .notice { padding: 20px; } }
