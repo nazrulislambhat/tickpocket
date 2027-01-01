@@ -108,7 +108,8 @@ There is no release date yet. The order is:
 - `website/`: tickpocket.com, in React and Vite. Run `npm install` and
   `npm run dev` inside it. Its database files are in `website/database/`
 - `webapp/`: sends app.tickpocket.com to the website until the web app is ready
-- `branding/`: the logo, app icons and profile pictures
+- `branding/`: the logo, app icons, profile pictures, Android icon files and
+  notification sounds
 - `docs/designs/`: the pictures above
 
 The apps will be added here as they're built.
